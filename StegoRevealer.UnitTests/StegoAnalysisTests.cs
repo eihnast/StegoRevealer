@@ -16,6 +16,35 @@ public class StegoAnalysisTests
     private const double VolumeTolerance = 0.00000001;
 
     [TestMethod]
+    public void ChiSquareUsesCombinedHistogramByDefault()
+    {
+        string path = Path.Combine(Helper.GetAssemblyDir(), "TestData", "SA_img2.png");
+        using var image = new ImageHandler(path);
+        var analyser = new ChiSquareAnalyser(image);
+        var result = analyser.Analyse();
+
+        Assert.IsFalse(analyser.Params.UseSeparateChannelsCalc);
+        Assert.IsTrue(analyser.Params.UseUnitedCnum);
+        Assert.IsTrue(result.HasVolumeEstimate, result.ToString());
+        Assert.IsNull(result.MessageRelativeVolumesByChannels);
+    }
+
+    [TestMethod]
+    public void KochZhaoShortIntervalIsOnlyDiagnostic()
+    {
+        string path = Path.Combine(Helper.GetAssemblyDir(), "TestData", "HandlerCloningTest.png");
+        using var image = new ImageHandler(path);
+        var result = new KzhaAnalyser(image).Analyse();
+
+        Assert.IsTrue(result.MethodSuccessful, result.ToString());
+        Assert.AreEqual(9, result.ShortIntervalBits);
+        Assert.IsFalse(result.SuspiciousIntervalIsFound);
+        Assert.AreEqual(0, result.MessageBitsVolume);
+        Assert.IsNull(result.SuspiciousInterval);
+        Assert.IsNull(result.ExtractedData);
+    }
+
+    [TestMethod]
     public void StegoAnalysisCommonTest()
     {
         var imgNames = new List<string>() { "SA_img1.png", "SA_img2.png", "SA_img3.png", "SA_img4.png", "SA_img5.png" };
@@ -31,7 +60,8 @@ public class StegoAnalysisTests
                 string imagePath = Path.Combine(Helper.GetAssemblyDir(), "TestData", imgName);
                 using var img = new ImageHandler(imagePath);
 
-                var chiSqrAnalyser = new ChiSquareAnalyser(img);
+                // Эталонные значения ниже включают оценки каждого канала.
+                var chiSqrAnalyser = new ChiSquareAnalyser(new ChiSquareParameters(img) { UseSeparateChannelsCalc = true });
                 Assert.IsTrue(chiSqrAnalyser.Params.NormalizeExpectedFrequencies,
                     "Нормировка CSA должна быть включена по умолчанию.");
                 var rsAnalyser = new RsAnalyser(img);

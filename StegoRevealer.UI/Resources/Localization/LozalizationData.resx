@@ -229,6 +229,9 @@
   <data name="AnalyzerTab.Results.ZcaMethodTitle" xml:space="preserve">
     <value>Встраивание по методу анализа сжатия по Жилкину</value>
   </data>
+  <data name="AnalyzerTab.Results.KzchaMethod.ShortInterval" xml:space="preserve">
+    <value>Найден участок длиной {0} бит. Минимум для обнаружения и автоизвлечения — {1} бит.</value>
+  </data>
   <data name="AnalyzerTab.Results.KzchaMethod.FoundInterval" xml:space="preserve">
     <value>Обнаружен подозрительный интервал при стегоанализе Коха-Жао</value>
   </data>

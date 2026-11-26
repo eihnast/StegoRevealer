@@ -82,7 +82,7 @@ public class KzhaAnalyser
         cache.Enrich(Params.Channels, Params.AnalysisCoeffs);
         ExecuteSteganalysisAlgorithm(result, verboseLog);
 
-        if (!Params.TryToExtract || result.MessageBitsVolume == 0 || result.SuspiciousInterval is not { } interval)
+        if (!Params.TryToExtract || !result.SuspiciousIntervalIsFound || result.SuspiciousInterval is not { } interval)
             return;
 
         // Извлекаем найденный непрерывный участок
@@ -142,6 +142,7 @@ public class KzhaAnalyser
 
         // Поиск интервала со встраиванием
         KzhaInterval? finalInterval = null;
+        int longestShortInterval = 0;
         ScIndexPair selectedCoefficients = Params.AnalysisCoeffs[0];
         int foundCount = 0;
 
@@ -174,6 +175,13 @@ public class KzhaAnalyser
             if (resultInterval is null)
                 continue;
 
+            // Короткий кандидат сохраняем для диагностики, но не сравниваем с принятыми интервалами.
+            if (resultInterval.Length < KzhaResult.MinimumDetectedBits)
+            {
+                longestShortInterval = Math.Max(longestShortInterval, resultInterval.Length);
+                continue;
+            }
+
             // Определяем выбор результирующего набора пары коэффициентов и интервала
             // С наибольшим уровнем, при равенстве - наиболее длинный, при равенстве - самый левый
             bool needUpdateFinalInterval = finalInterval is null || resultInterval.DetectionLevel > finalInterval.DetectionLevel;
@@ -194,6 +202,12 @@ public class KzhaAnalyser
         result.LogInfo($"Всего найдено достаточно длинных участков: {foundCount}.");
         if (finalInterval is null)
         {
+            if (longestShortInterval > 0)
+            {
+                result.ShortIntervalBits = longestShortInterval;
+                result.LogInfo($"Найден участок длиной {longestShortInterval} бит. Минимальная длина для обнаружения — {KzhaResult.MinimumDetectedBits} бит.");
+                return;
+            }
             result.LogInfo("Подозрительный участок, прошедший условия выбранного режима, не найден.");
             return;
         }

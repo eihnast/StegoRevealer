@@ -229,6 +229,9 @@
   <data name="AnalyzerTab.Results.ZcaMethodTitle" xml:space="preserve">
     <value>إدراج تم كشفه بتحليل الضغط لجيلكين (ZCA)</value>
   </data>
+  <data name="AnalyzerTab.Results.KzchaMethod.ShortInterval" xml:space="preserve">
+    <value>عُثر على مقطع طوله {0} بت. يتطلب الكشف والاستخراج التلقائي {1} بت على الأقل.</value>
+  </data>
   <data name="AnalyzerTab.Results.KzchaMethod.FoundInterval" xml:space="preserve">
     <value>تم الكشف عن فترة مشبوهة بواسطة تحليل كوتش–جاو</value>
   </data>

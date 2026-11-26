@@ -8,7 +8,7 @@ public class CsaRequest : BaseAnalysisRequest
 {
     public bool Visualize { get; set; } = false;
     public TraverseType TraverseType { get; set; } = TraverseType.Horizontal;
-    public bool UseSeparateChannelsCalc { get; set; } = true;
+    public bool UseSeparateChannelsCalc { get; set; } = false;
     public bool UseUnitedCnum { get; set; } = true;
     public bool UsePreviousCnums { get; set; } = true;
     public bool NormalizeExpectedFrequencies { get; set; } = true;

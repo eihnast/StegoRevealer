@@ -9,6 +9,8 @@ namespace StegoRevealer.StegoCore.AnalysisMethods.KochZhaoAnalysis;
 /// </summary>
 public class KzhaResult : LoggedResult, ILoggedAnalysisResult
 {
+    public const int MinimumDetectedBits = 16;
+
     /// <inheritdoc/>
     public LoggedResult AsLog()
     {
@@ -30,6 +32,11 @@ public class KzhaResult : LoggedResult, ILoggedAnalysisResult
     /// Найден ли подозрительный интервал
     /// </summary>
     public bool SuspiciousIntervalIsFound { get; set; } = false;
+
+    /// <summary>
+    /// Длина наибольшего найденного интервала, не проходящего порог для определения детектирования
+    /// </summary>
+    public int? ShortIntervalBits { get; internal set; }
     
     /// <summary>
     /// Оценка порога скрытия

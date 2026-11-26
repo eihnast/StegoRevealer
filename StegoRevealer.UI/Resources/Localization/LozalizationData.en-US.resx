@@ -229,6 +229,9 @@ Scientific Advisor: V. G. Sidorenko</value>
   <data name="AnalyzerTab.Results.ZcaMethodTitle" xml:space="preserve">
     <value>Embedding Detected by Zhilkin’s Compression Analysis</value>
   </data>
+  <data name="AnalyzerTab.Results.KzchaMethod.ShortInterval" xml:space="preserve">
+    <value>A {0}-bit interval was found. Detection and automatic extraction require at least {1} bits.</value>
+  </data>
   <data name="AnalyzerTab.Results.KzchaMethod.FoundInterval" xml:space="preserve">
     <value>Suspicious Interval Detected by Koch–Zhao Steganalysis</value>
   </data>

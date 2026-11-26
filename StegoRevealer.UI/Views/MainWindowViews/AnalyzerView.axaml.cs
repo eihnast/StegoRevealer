@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using StegoRevealer.Common;
 using StegoRevealer.StegoCore.AnalysisMethods;
+using StegoRevealer.StegoCore.AnalysisMethods.KochZhaoAnalysis;
 using StegoRevealer.UI.Lib;
 using StegoRevealer.UI.Tools;
 using StegoRevealer.UI.ViewModels.MainWindowViewModels;
@@ -179,7 +180,15 @@ public partial class AnalyzerView : UserControl
         // Kzha
         if (IsMethodStateExecuted(results.MethodKzhaState))
         {
-            KzhaIntervalFoundedValue.Text = results.KzhaSuspiciousIntervalIsFound ? _vm.L["Common.Yes"] : _vm.L["Common.No"];
+            KzhaIntervalFoundedValue.Text = results.KzhaSuspiciousIntervalIsFound
+                ? _vm.L["AnalyzerTab.Results.HidingDetected"]
+                : _vm.L["AnalyzerTab.Results.HidingNotDetected"];
+            if (results.KzhaShortIntervalBits is int shortIntervalBits)
+                ToolTip.SetTip(KzhaIntervalFoundedValue, string.Format(
+                    _vm.L["AnalyzerTab.Results.KzchaMethod.ShortInterval"],
+                    shortIntervalBits, KzhaResult.MinimumDetectedBits));
+            else
+                ResetToolTip(KzhaIntervalFoundedValue);
 
             if (results.KzhaSuspiciousIntervalIsFound)
             {

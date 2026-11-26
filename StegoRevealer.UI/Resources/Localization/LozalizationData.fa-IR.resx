@@ -229,6 +229,9 @@
   <data name="AnalyzerTab.Results.ZcaMethodTitle" xml:space="preserve">
     <value>جاسازی شناسایی شده با تحلیل فشرده‌سازی ژیلکین</value>
   </data>
+  <data name="AnalyzerTab.Results.KzchaMethod.ShortInterval" xml:space="preserve">
+    <value>بازه‌ای به طول {0} بیت پیدا شد. تشخیص و استخراج خودکار به حداقل {1} بیت نیاز دارد.</value>
+  </data>
   <data name="AnalyzerTab.Results.KzchaMethod.FoundInterval" xml:space="preserve">
     <value>بازه مشکوک توسط استگوانالیز کوچ–ژائو شناسایی شد</value>
   </data>

@@ -48,6 +48,7 @@ public class SteganalysisResultsDto
     // KZHA
     public SaMethodExecutionState MethodKzhaState { get; private set; } = SaMethodExecutionState.NotExecuted;
     public bool KzhaSuspiciousIntervalIsFound { get; private set; } = false;
+    public int? KzhaShortIntervalBits { get; private set; }
     public double KzhaThreshold { get; private set; } = 0.0;
     public ScIndexPair? KzhaCoefficients { get; private set; } = null;
     public int KzhaMessageBitsVolume { get; private set; } = 0;
@@ -126,6 +127,7 @@ public class SteganalysisResultsDto
         {
             MethodKzhaState = GetMethodState(kzhaRes);
             KzhaSuspiciousIntervalIsFound = kzhaRes.SuspiciousIntervalIsFound;
+            KzhaShortIntervalBits = kzhaRes.ShortIntervalBits;
             KzhaThreshold = kzhaRes.Threshold;
             KzhaCoefficients = kzhaRes.Coefficients;
             KzhaMessageBitsVolume = kzhaRes.MessageBitsVolume;

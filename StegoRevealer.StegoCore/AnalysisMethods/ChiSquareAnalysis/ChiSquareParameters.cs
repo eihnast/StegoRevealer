@@ -50,7 +50,8 @@ public class ChiSquareParameters
     /// Применять ли алгоритм по отдельности для каждого канала<br/>
     /// Игнорирует настройку UseUnitedCnum
     /// </summary>
-    public bool UseSeparateChannelsCalc { get; set; } = true;
+    public bool UseSeparateChannelsCalc { get; set; } = false;
+    // Эмпирически - для общей гистограммы результаты лучше, вероятно, т.к. больше статистических данных
 
     /// <summary>
     /// Описывает варинт формирования массива Carr - ColorsArray<br/>

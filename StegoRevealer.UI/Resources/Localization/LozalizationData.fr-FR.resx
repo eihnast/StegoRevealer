@@ -229,6 +229,9 @@ Directeur scientifique : V. G. Sidorenko</value>
   <data name="AnalyzerTab.Results.ZcaMethodTitle" xml:space="preserve">
     <value>Insertion détectée par l’analyse de compression de Zhilkin (ZCA)</value>
   </data>
+  <data name="AnalyzerTab.Results.KzchaMethod.ShortInterval" xml:space="preserve">
+    <value>Un intervalle de {0} bits a été trouvé. La détection et l’extraction automatique exigent au moins {1} bits.</value>
+  </data>
   <data name="AnalyzerTab.Results.KzchaMethod.FoundInterval" xml:space="preserve">
     <value>Intervalle suspect détecté par la stéganalyse de Koch–Zhao</value>
   </data>

@@ -31,7 +31,7 @@ public class StatmRequest : BaseAnalysisRequest
     public bool BlurCalcUseAveragedGrayscale { get; set; } = false;
 
     public int ContrastCalcWindowCenterSize { get; set; } = 3;
-    public int ContrastCalcWindowOuterSize { get; set; } = 7;
+    public int ContrastCalcWindowOuterSize { get; set; } = 9;
     public bool ContrastCalcUseScale { get; set; } = true;
     public bool ContrastCalcUseAveragedGrayscale { get; set; } = false;
 

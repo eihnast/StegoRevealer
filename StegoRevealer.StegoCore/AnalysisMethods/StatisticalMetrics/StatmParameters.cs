@@ -86,7 +86,7 @@ public class StatmParameters
     /// Размер внешнего квадрата для оценки локального контраста.<br/>
     /// Должен быть нечётным и больше размера центра (центр исключается).<br/>
     /// </summary>
-    public int ContrastCalcWindowOuterSize { get; set; } = 7;  // 9 согласно оригинальному методу
+    public int ContrastCalcWindowOuterSize { get; set; } = 9;
 
     /// <summary>
     /// Возвращать параметр масштаба Вейбулла, умноженный на 100 для удобства чтения.<br/>

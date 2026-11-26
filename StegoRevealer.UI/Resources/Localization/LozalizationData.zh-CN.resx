@@ -229,6 +229,9 @@
   <data name="AnalyzerTab.Results.ZcaMethodTitle" xml:space="preserve">
     <value>基于Zhilkin压缩分析检测到的嵌入</value>
   </data>
+  <data name="AnalyzerTab.Results.KzchaMethod.ShortInterval" xml:space="preserve">
+    <value>找到长度为 {0} 位的区间。判定检出和自动提取至少需要 {1} 位。</value>
+  </data>
   <data name="AnalyzerTab.Results.KzchaMethod.FoundInterval" xml:space="preserve">
     <value>通过Koch–Zhao隐写分析检测到可疑区间</value>
   </data>

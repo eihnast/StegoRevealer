@@ -142,7 +142,7 @@ public class StatmTests
             Console.WriteLine($"{names[i]}: {contrasts[i]}");
 
         double delta = 0.001;
-        var expectedResults = new double[] { 1.8274857963559592, 1.954431394280296, 2.027814265234686, 2.120452533534878, 2.2134318604232144, 2.371568482195235, 2.855281847744117 };
+        var expectedResults = new double[] { 2.105093898982681, 2.252077964083477, 2.339877705744470, 2.447819073133039, 2.556307236850886, 2.738888631647322, 3.305582288160975 };
 
         for (int i = 0; i < names.Count; i++)
             Assert.AreEqual(expectedResults[i], contrasts[i], delta, $"Error with {names[i]}. Current '{names[i]}' : {contrasts[i]}. Expected: {expectedResults[i]} (diff is {contrasts[i] - expectedResults[i]})");
