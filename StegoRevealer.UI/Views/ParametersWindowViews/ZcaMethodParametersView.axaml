@@ -33,15 +33,15 @@
 					   Margin="0 0 0 0"
                        Background="{x:Null}" BorderBrush="{x:Null}"
 					   VerticalAlignment="Center"/>
-				<TextBox Name="RatioThreshold" Text="{Binding Path=RatioThresholdValue}"
+				<TextBox Name="CompressionDifferenceThreshold" Text="{Binding Path=CompressionDifferenceThresholdValue}"
                          Foreground="#FFE0E0E0"
 						 MinWidth="150" Margin="5 5 20 0" HorizontalContentAlignment="Center"
 						 KeyDown="FilterForPositiveDouble_KeyDown"
 						 TextInput="FilterForPositiveDouble_TextInput"
 						 PastingFromClipboard="FilterForPositiveDouble_PastingFromClipboard"/>
 
-				<CheckBox Name="IsUseOverallCompression" Content="{Binding L[Params.Zca.OverallCompression]}"
-						  IsChecked="{Binding Path=UseOverallCompression}"
+				<CheckBox Name="IsCombineChannels" Content="{Binding L[Params.Zca.OverallCompression]}"
+						  IsChecked="{Binding Path=CombineChannels}"
                           Background="{x:Null}" BorderBrush="#FFE0E0E0"
 						  Foreground="#FFE6E6E6" FontSize="12"
 						  Margin="0 20 0 0"/>
@@ -89,21 +89,11 @@
 			</StackPanel>
 
 			<StackPanel Grid.Column="1" Grid.Row="1" Margin="5 0 0 0">
-				<Label Content="{Binding L[Params.TraverseType.Title]}"
-					   FontSize="13" Foreground="#FFE0E0E0"
-                       Background="{x:Null}" BorderBrush="{x:Null}"/>
-				<RadioButton Name="TraverseChoice_Horizontal" Content="{Binding L[Params.TraverseType.Horizontal]}"
-							 Foreground="#FFE6E6E6" FontSize="12" GroupName="TraverseGroup"
-							 Padding="10 0 0 0" Margin="20 0 0 0"
-							 Background="{x:Null}" BorderBrush="#FFE0E0E0" BorderThickness="0"
-							 IsChecked="{Binding Path=TraverseHorizontal}"
-							 VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-				<RadioButton Name="TraverseChoice_Vertical" Content="{Binding L[Params.TraverseType.Vertical]}"
-							 Foreground="#FFE6E6E6" FontSize="12" GroupName="TraverseGroup"
-							 Padding="10 0 0 0" Margin="20 0 0 0"
-							 Background="{x:Null}" BorderBrush="#FFE0E0E0" BorderThickness="0"
-							 IsChecked="{Binding Path=TraverseVertical}"
-							 VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <CheckBox Content="{Binding L[Params.Zca.AutomaticBlockSize]}"
+                          IsChecked="{Binding Path=UseAutomaticBlockSize}"
+                          Foreground="#FFE6E6E6" FontSize="12"
+                          Background="{x:Null}" BorderBrush="#FFE0E0E0"
+                          Margin="0 0 0 15"/>
 
 				<DockPanel LastChildFill="True" Margin="0 5 0 0" HorizontalAlignment="Left">
 					<Label Content="{Binding L[Params.Blocks.Width], StringFormat='{}{0}:'}"
@@ -111,7 +101,7 @@
 						   Width="110" Padding="0" HorizontalContentAlignment="Left"
                            Background="{x:Null}" BorderBrush="{x:Null}"
 						   VerticalAlignment="Center"/>
-					<TextBox Name="BlockWidth"
+					<TextBox Name="BlockWidth" IsEnabled="{Binding IsManualBlockSize}"
 							 Text="{Binding Path=BlockWidthValue}"
 							 FontSize="12"
 							 MinWidth="80" MinHeight="25" MaxHeight="25"
@@ -127,7 +117,7 @@
 						   Width="110" Padding="0" HorizontalContentAlignment="Left"
                            Background="{x:Null}" BorderBrush="{x:Null}"
 						   VerticalAlignment="Center"/>
-					<TextBox Name="BlockHeight"
+					<TextBox Name="BlockHeight" IsEnabled="{Binding IsManualBlockSize}"
 							 Text="{Binding Path=BlockHeightValue}"
 							 FontSize="12"
 							 MinWidth="80" MinHeight="25" MaxHeight="25"

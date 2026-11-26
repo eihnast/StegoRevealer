@@ -28,30 +28,42 @@ public static class Tools
     }
 
     private static string SavedTempPath = string.Empty;
+    private static readonly object _tempPathLock = new object();
+
     public static string GetOrCreateTempDirPath()
     {
-        if (!string.IsNullOrEmpty(SavedTempPath))
+        lock (_tempPathLock)
         {
-            if (!Path.Exists(SavedTempPath))
-                Directory.CreateDirectory(SavedTempPath);
+            if (string.IsNullOrEmpty(SavedTempPath))
+                SavedTempPath = Path.Combine(Path.GetTempPath(), "StegoRevealer", Environment.ProcessId.ToString());
+            Directory.CreateDirectory(SavedTempPath);
             return SavedTempPath;
         }
+    }
 
-        string tempDir = Path.GetTempPath();
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+    public static string GetConfigurationFilePath(string fileName)
+    {
+        lock (_tempPathLock)
         {
-            string? localDirPath = Directory.GetParent(tempDir)?.Parent?.FullName;
-            if (!string.IsNullOrEmpty(localDirPath))
-                tempDir = localDirPath;
+            string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StegoRevealer");
+
+            Directory.CreateDirectory(directory);
+
+            string path = Path.Combine(directory, fileName);
+
+            if (!File.Exists(path))
+            {
+                string oldDirectory = Path.GetTempPath();
+                if (OperatingSystem.IsWindows())
+                    oldDirectory = Directory.GetParent(oldDirectory)?.Parent?.FullName ?? oldDirectory;
+
+                string oldPath = Path.Combine(oldDirectory, "StegoRevealer", fileName);
+                if (File.Exists(oldPath))
+                    File.Copy(oldPath, path, overwrite: false);
+            }
+
+            return path;
         }
-
-        var srTempPath = Path.Combine(tempDir, "StegoRevealer");
-        if (!Path.Exists(srTempPath))
-            Directory.CreateDirectory(srTempPath);
-        tempDir = srTempPath;
-
-        SavedTempPath = tempDir;
-        return tempDir;
     }
 
     public static string? CopyFileToTemp(string filePath, bool useGuid = false)
@@ -77,7 +89,7 @@ public static class Tools
         return null;
     }
 
-    public static string CreateTempFilenameWithoutExt(bool useGuid = false) => 
+    public static string CreateTempFilenameWithoutExt(bool useGuid = false) =>
         useGuid ? Guid.NewGuid().ToString() : Path.GetFileNameWithoutExtension(Path.GetRandomFileName());
     public static string CreateTempPath(string fileName) => Path.Combine(GetOrCreateTempDirPath(), fileName);
 
@@ -110,30 +122,39 @@ public static class Tools
     public static bool TrySaveImageFromBytes(byte[] imageData, string imgPath)
     {
         using var skStream = new SKMemoryStream(imageData);
-        using var skBitmap = SKBitmap.Decode(skStream);
+        using var codec = SKCodec.Create(skStream);
 
-        if (skBitmap == null)
+        if (codec is null)
             return false;
 
-        using var image = SKImage.FromBitmap(skBitmap);
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
-        using var fileStream = File.OpenWrite(imgPath);
-        data.SaveTo(fileStream);
+        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+        using var skBitmap = new SKBitmap(info);
+
+        if (codec.GetPixels(info, skBitmap.GetPixels()) != SKCodecResult.Success)
+            return false;
+
+        using var data = skBitmap.Encode(SKEncodedImageFormat.Png, 100);
+
+        if (data is null)
+            return false;
+
+        using var output = File.Create(imgPath);
+        data.SaveTo(output);
+
 
         return true;
     }
 
     public static bool IsPathsEquals(string? path1, string? path2)
     {
-        if (path1 == path2)
-            return true;
+        if (string.IsNullOrEmpty(path1) || string.IsNullOrEmpty(path2))
+            return path1 == path2;
 
-        if (!string.IsNullOrEmpty(path1) && !string.IsNullOrEmpty(path2))
-        {
-            return path1.Trim('/').Trim('\\').ToLower().Equals(path2.Trim('/').Trim('\\').ToLower());
-        }
+        string normalizedPath1 = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path1));
+        string normalizedPath2 = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path2));
+        var comparisonType = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
-        return false;
+        return normalizedPath1.Equals(normalizedPath2, comparisonType);
     }
 
     public static bool IsInFolder(string? path, string? folderPath)
@@ -141,9 +162,13 @@ public static class Tools
         if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(folderPath))
             return false;
 
-        string normalizedPath = path.Trim('/').Trim('\\').ToLower();
-        string normalizedFolderPath = folderPath.Trim('/').Trim('\\').ToLower();
-        return normalizedPath.StartsWith(normalizedFolderPath);
+        string normalizedPath = Path.GetFullPath(path);
+        string normalizedFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folderPath));
+        if (!Path.EndsInDirectorySeparator(normalizedFolder))
+            normalizedFolder += Path.DirectorySeparatorChar;
+
+        var comparisonType = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return normalizedPath.StartsWith(normalizedFolder, comparisonType);
     }
 
     private static List<string> _tabChangeMethods = ["TurnToAnalyzer", "TurnToHider", "TurnToExtractor", "TurnToInfoPage", "TurnToSettingsPage"];
@@ -178,6 +203,15 @@ public static class Tools
 
     public static string GetStartOfBase64(string base64String) => base64String.Length > 25 ? base64String[..25] : base64String;
 
-    public static bool IsLocalPath(string path) => new Uri(path).IsFile;
-    public static bool IsWebPath(string path) => path.StartsWith(@"http://") || path.StartsWith(@"https://") || path.StartsWith(@"frp://");
+    public static bool IsLocalPath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+        return Uri.TryCreate(path, UriKind.Absolute, out var uri) ? uri.IsFile : !path.Contains("://");
+    }
+
+    public static bool IsWebPath(string path)
+    {
+        return Uri.TryCreate(path, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    }
 }

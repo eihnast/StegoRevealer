@@ -6,7 +6,7 @@ using StegoRevealer.StegoCore.ImageHandlerLib.Blocks;
 namespace StegoRevealer.StegoCore.AnalysisMethods.RsMethod;
 
 /// <summary>
-/// Параметры метода стегоанализа по критерию Хи-квадрат
+/// Параметры метода стегоанализа Regular-Singular
 /// </summary>
 public class RsParameters
 {
@@ -56,12 +56,12 @@ public class RsParameters
     /// <summary>
     /// Маска флиппинга
     /// </summary>
-    public int[] FlippingMask { get; set; } = RsHelper.DefaultFlippingMask; 
+    public int[] FlippingMask { get; set; } = (int[])RsHelper.DefaultFlippingMask.Clone();
 
     /// <summary>
     /// Функция регулярности
     /// </summary>
-    public Func<IEnumerable<int>, int> RegularityFunction { get; set; } = RsHelper.DefaultRegularityFunction;
+    public Func<int[], int> RegularityFunction { get; set; } = RsHelper.DefaultRegularityFunction;
 
     /// <summary>
     /// Функция прямого флиппинга
@@ -159,4 +159,14 @@ public class RsParameters
         BlockWidth = 2;
         BlockHeight = 2;
     }
+    /// <summary>Совпадают ли параметры вычисления для повторного использования результата в совместном анализе</summary>
+    internal bool HasSameSettings(RsParameters other)
+    {
+        return ReferenceEquals(Image.GetScImage(), other.Image.GetScImage()) &&
+            BlockWidth == other.BlockWidth && BlockHeight == other.BlockHeight &&
+            TraverseType == other.TraverseType && Channels.SequenceEqual(other.Channels) &&
+            FlippingMask.SequenceEqual(other.FlippingMask) && RegularityFunction == other.RegularityFunction &&
+            FlipDirect == other.FlipDirect && FlipBack == other.FlipBack && FlipNone == other.FlipNone;
+    }
+
 }

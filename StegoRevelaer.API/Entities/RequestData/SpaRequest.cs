@@ -21,7 +21,11 @@ public class SpaRequest : BaseAnalysisRequest
         };
 
         parameters.Channels.Clear();
+        if (Channels is null)
+            throw new ArgumentNullException(nameof(Channels));
+
         parameters.Channels.AddRange(Channels);
+        parameters.Validate();
 
         return parameters;
     }

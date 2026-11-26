@@ -7,10 +7,11 @@ public class ChannelsArray
 {
     private readonly ScImage? _img = null;  // Изображение
     private readonly Dictionary<ImgChannel, ImageOneChannelArray?> _channelsArray;  // Массивы значений в одном канале
-    
+
     private bool _channelsStructChanged = true;
 
     private int _channelsCount = 0;
+
     /// <summary>
     /// Количество "активных" каналов (реально используемых структурой)
     /// </summary>
@@ -24,6 +25,8 @@ public class ChannelsArray
                 foreach (var channel in _channelsArray.Values)
                     if (channel is not null && !channel.IsEmpty)
                         _channelsCount++;
+
+                _channelsStructChanged = false;
             }
 
             return _channelsCount;

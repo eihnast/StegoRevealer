@@ -1,9 +1,6 @@
 ﻿using System.Collections;
 using StegoRevealer.StegoCore.ImageHandlerLib;
 using StegoRevealer.StegoCore.CommonLib;
-using System.Text.RegularExpressions;
-using StegoRevealer.StegoCore.AnalysisMethods.RsMethod;
-using Accord;
 
 namespace StegoRevealer.StegoCore.StegoMethods.Lsb;
 
@@ -29,9 +26,7 @@ public class LsbHider : IHider
     /// </summary>
     private int GetContainerVolume()
     {
-        var (w, h, _) = Params.Image.GetImgSizes();
-        int pixelsToHideNum = w * h * Params.Channels.Count;
-        return pixelsToHideNum * Params.LsbNum;
+        return Convert.ToInt32((long)Params.GetAvailableColorBytesNum() * Params.LsbNum);
     }
 
     /// <summary>
@@ -63,14 +58,19 @@ public class LsbHider : IHider
         var oldLsbParams = Params;
         Params = lsbParams;
 
-        result = HideAlgorithm(data, newImagePath);
-        Params = oldLsbParams;  // Возврат параметров
-        return result;
+        try
+        {
+            return HideAlgorithm(data, newImagePath);
+        }
+        finally
+        {
+            Params = oldLsbParams;  // Возврат параметров
+        }
     }
 
     // Логика метода с текущими параметрами
     private LsbHideResult HideAlgorithm(string? data, string? newImagePath)
-    { 
+    {
         LsbHideResult result = new();  // Результаты скрытия
         result.LogInfo($"Запущен процесс скрытия для {Params.Image.ImgName}");
 
@@ -90,14 +90,14 @@ public class LsbHider : IHider
         int containerVolume = GetContainerVolume();  // Объём контейнера с учётом числа НЗБ
         int hidingVolume = GetHidingVolume(containerVolume, Params.DataBitLength);  // Реальный объём скрытия
         double relativeHidingVolume = (double)hidingVolume / containerVolume;  // Доля заполнения объёма контейнера
-        int usingColorBytesNum = Math.Min(Params.CalcRealContainerVolume(), Params.GetNeededColorBytesNum());  // Количество цветовых байт, нужных для скрытия
+        int usingColorBytesNum = Math.Min(Params.GetAvailableColorBytesNum(), Params.GetNeededColorBytesNum());  // Количество цветовых байт, нужных для скрытия
         result.LogInfo($"Установлены параметры:\n\t" +
             $"isRandomHiding = {isRandomHiding}\n\tcontainerVolume = {containerVolume}\n\t" +
             $"hidingVolume = {hidingVolume}\n\trelativeHidingVolume = {relativeHidingVolume}\n\t" +
             $"usingColorBytesNum = {usingColorBytesNum}");
 
         // Выбор типа итерации в зависимости от метода скрытия (последовательное / псевдослучайное)
-        Func<int, LsbParameters, IEnumerable<ScPointCoords>> iterator 
+        Func<int, LsbParameters, IEnumerable<ScPointCoords>> iterator
             = isRandomHiding ? LsbCommon.GetForRandomAccessIndex : LsbCommon.GetForLinearAccessIndex;
 
         // Осуществление скрытия

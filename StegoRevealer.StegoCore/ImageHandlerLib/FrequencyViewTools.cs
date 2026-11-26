@@ -185,34 +185,35 @@ public static class FrequencyViewTools
         double a = Math.Abs(v1);
         double b = Math.Abs(v2);
 
-        if (threshold < 0) threshold = 0; // на всякий случай
+        if (threshold < 0) 
+            threshold = 0;  // На всякий случай
 
         if (!bit)
         {
             // Требование: |v2| - |v1| > threshold
-            if (b - a > threshold) return (v1, v2);
+            if (b - a > threshold)
+                return (v1, v2);
 
-            double need = threshold - (b - a);      // >= 0
+            double need = threshold - (b - a);  // >= 0
             double d = need / 2.0;
 
             double aNew, bNew;
             if (a >= d)
             {
-                // Проекция на прямую b' - a' = threshold в квадранте a'≥0,b'≥0
                 aNew = a - d;
                 bNew = b + d;
             }
             else
             {
-                // Зажим у нуля по a': оптимум на луче a'=0, b'≥threshold
                 aNew = 0.0;
                 bNew = Math.Max(b, threshold);
             }
 
             // Строгое ">" — если ровно на границе, слегка увеличим |v2|
             if (!(bNew - aNew > threshold))
-                bNew = ModifyingCoeffsNextAwayFromZero(v2 >= 0 ? +bNew : -bNew, increaseAbs: true) * Math.Sign(bNew == 0 ? 1 : (v2 >= 0 ? 1 : -1)) is var tmp
-                       ? Math.Abs(tmp) : bNew; // (см. хелпер ниже)
+                bNew = ModifyingCoeffsNextAwayFromZero(v2 >= 0 ? +bNew : -bNew, increaseAbs: true) * Math.Sign(bNew == 0 ? 1 : (v2 >= 0 ? 1 : -1)) is var tmp 
+                    ? Math.Abs(tmp) 
+                    : bNew;
 
             // Восстановление знаков с минимальной дельтой: уменьшаем |v1| к нулю, увеличиваем |v2| от нуля
             double v1New = aNew == 0 ? 0.0 : Math.Sign(v1) * aNew;
@@ -223,9 +224,10 @@ public static class FrequencyViewTools
         else
         {
             // Требование: |v1| - |v2| > threshold
-            if (a - b > threshold) return (v1, v2);
+            if (a - b > threshold)
+                return (v1, v2);
 
-            double need = threshold - (a - b);      // >= 0
+            double need = threshold - (a - b);  // >= 0
             double d = need / 2.0;
 
             double aNew, bNew;
@@ -242,7 +244,8 @@ public static class FrequencyViewTools
 
             if (!(aNew - bNew > threshold))
                 aNew = ModifyingCoeffsNextAwayFromZero(v1 >= 0 ? +aNew : -aNew, increaseAbs: true) * Math.Sign(aNew == 0 ? 1 : (v1 >= 0 ? 1 : -1)) is var tmp
-                       ? Math.Abs(tmp) : aNew;
+                       ? Math.Abs(tmp) 
+                       : aNew;
 
             double v1New = Math.Sign(v1 == 0 ? 1 : v1) * aNew;
             double v2New = bNew == 0 ? 0.0 : Math.Sign(v2) * bNew;

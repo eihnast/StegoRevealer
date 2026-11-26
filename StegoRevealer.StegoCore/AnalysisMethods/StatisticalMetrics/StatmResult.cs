@@ -32,7 +32,8 @@ public class StatmResult : LoggedResult, ILoggedAnalysisResult
     public double BlurValue { get; set; }
 
     /// <summary>
-    /// Контраст изображения
+    /// Контраст изображения: по умолчанию 100 * Scale распределения локальных контрастов<br/>
+    /// При ContrastCalcUseScale = false возвращается исходный Shape
     /// </summary>
     public double ContrastValue { get; set; }
 

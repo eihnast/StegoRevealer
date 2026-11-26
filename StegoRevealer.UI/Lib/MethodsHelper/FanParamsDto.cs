@@ -9,7 +9,7 @@ namespace StegoRevealer.UI.Lib.MethodsHelper;
 /// </summary>
 public class FanParamsDto : IParamsDto<FanParameters>
 {
-    public double Threshold { get; set; } = 3.401714170610843;
+    public double Threshold { get; set; } = FanParameters.DefaultThreshold;
 
     public FanParamsDto() { }
 

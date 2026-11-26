@@ -37,59 +37,67 @@ public class SteganalysisProcessor
     {
         var imageLoaded = UpdateCurrentImage(_fileName);
         if (!imageLoaded)
-            return;
+            throw new InvalidOperationException($"Не удалось загрузить изображение '{_fileName}'");
 
-        CommonLogger.LogInfo($"Starting steganalysis for file '{_fileName}'");
-        var jointAnalysisParams = new JointAnalysisMethodsParameters();
-
-        if (_currentImage is null)
-            return;
-
-        // Создание задач
-        if (_useChiSqr || _useAllMethods)  // Хи-квадрат
-            jointAnalysisParams.ChiSquareParameters = new ChiSquareParameters(_currentImage);
-        if (_userRs || _useAllMethods)  // RS
-            jointAnalysisParams.RsParameters = new RsParameters(_currentImage);
-        if (_useKzha || _useAllMethods)  // KZHA
-            jointAnalysisParams.KzhaParameters = new KzhaParameters(_currentImage);
-        jointAnalysisParams.StatmParameters = new StatmParameters(_currentImage);
-        jointAnalysisParams.ComplexSaMethodParameters = new ComplexSaMethodParameters(_currentImage);
-
-        CommonLogger.LogInfo("Starting steganalysis operations");
-
-        var result = await JointAnalysisStarter.Start(jointAnalysisParams);
-
-        CommonLogger.LogInfo("Steganalysis operations completed");
-
-        if (result is null)
+        try
         {
-            CommonLogger.LogWarning("Steganalysis result is null");
-            return;
+            CommonLogger.LogInfo($"Starting steganalysis for file '{_fileName}'");
+            var jointAnalysisParams = new JointAnalysisMethodsParameters();
+
+            if (_currentImage is null)
+                return;
+
+            // Создание задач
+            if (_useChiSqr || _useAllMethods)  // Хи-квадрат
+                jointAnalysisParams.ChiSquareParameters = new ChiSquareParameters(_currentImage);
+            if (_userRs || _useAllMethods)  // RS
+                jointAnalysisParams.RsParameters = new RsParameters(_currentImage);
+            if (_useKzha || _useAllMethods)  // KZHA
+                jointAnalysisParams.KzhaParameters = new KzhaParameters(_currentImage);
+            jointAnalysisParams.StatmParameters = new StatmParameters(_currentImage);
+            jointAnalysisParams.ComplexSaMethodParameters = new ComplexSaMethodParameters(_currentImage);
+
+            CommonLogger.LogInfo("Starting steganalysis operations");
+
+            var result = await JointAnalysisStarter.Start(jointAnalysisParams);
+
+            CommonLogger.LogInfo("Steganalysis operations completed");
+
+            if (result is null)
+                throw new InvalidOperationException("Не удалось получить результаты стегоанализа");
+
+            if (result.ComplexSaMethodResults?.MethodSuccessful != true || result.StatmResult?.MethodSuccessful != true ||
+                result.ChiSquareResult?.MethodSuccessful == false || result.RsResult?.MethodSuccessful == false ||
+                result.KzhaResult?.MethodSuccessful == false)
+                throw new InvalidOperationException("Один из методов стегоанализа завершился с ошибкой");
+
+            // Приведение к известным типам результатов
+            var chiRes = result.ChiSquareResult;
+            var rsRes = result.RsResult;
+            var kzhaRes = result.KzhaResult;
+            var statmRes = result.StatmResult;
+
+            // Запись в лог результатов
+            CommonLogger.LogInfo("Received steganalysis results are:\n" + Constants.LogSeparator
+                + "\nChiSquare = " + Common.Tools.GetFormattedJson(chiRes)
+                + "\nLogs of ChiSquare method = \n" + chiRes?.ToString(indent: 1)
+                + "\n\nRegular-Singular = " + Common.Tools.GetFormattedJson(rsRes)
+                + "\nLogs of Regular-Singular method = \n" + rsRes?.ToString(indent: 1)
+                + "\n\nKoch-Zhao Analysis = " + Common.Tools.GetFormattedJson(kzhaRes)
+                + "\nLogs of Koch-Zhao Analysis method = \n" + kzhaRes?.ToString(indent: 1)
+                + "\n\nStatistical metrics = " + Common.Tools.GetFormattedJson(statmRes)
+                + "\nLogs statistical metrics calculation = \n" + statmRes?.ToString(indent: 1)
+                + $"\n\nElapsed time = {result.ElapsedTime}\n" + Constants.LogSeparator);
+
+            PrintResults(result, Path.GetFileNameWithoutExtension(_fileName ?? string.Empty));
+            CommonLogger.LogInfo($"Ended steganalysis for file '{_fileName}'");
+
         }
-
-        // Приведение к известным типам результатов
-        var chiRes = result.ChiSquareResult;
-        var rsRes = result.RsResult;
-        var kzhaRes = result.KzhaResult;
-        var statmRes = result.StatmResult;
-        
-        // Запись в лог результатов
-        CommonLogger.LogInfo("Received steganalysis results are:\n" + Constants.LogSeparator
-            + "\nChiSquare = " + Common.Tools.GetFormattedJson(chiRes)
-            + "\nLogs of ChiSquare method = \n" + chiRes?.ToString(indent: 1)
-            + "\n\nRegular-Singular = " + Common.Tools.GetFormattedJson(rsRes)
-            + "\nLogs of Regular-Singular method = \n" + rsRes?.ToString(indent: 1)
-            + "\n\nKoch-Zhao Analysis = " + Common.Tools.GetFormattedJson(kzhaRes)
-            + "\nLogs of Koch-Zhao Analysis method = \n" + kzhaRes?.ToString(indent: 1)
-            + "\n\nStatistical metrics = " + Common.Tools.GetFormattedJson(statmRes)
-            + "\nLogs statistical metrics calculation = \n" + statmRes?.ToString(indent: 1)
-            + $"\n\nElapsed time = {result.ElapsedTime}\n" + Constants.LogSeparator);
-
-        PrintResults(result, Path.GetFileNameWithoutExtension(_fileName ?? string.Empty));
-        CommonLogger.LogInfo($"Ended steganalysis for file '{_fileName}'");
-
-        _logger.Flush();
-        CloseImageHandler();
+        finally
+        {
+            _logger.Flush();
+            CloseImageHandler();
+        }
     }
 
     private bool UpdateCurrentImage(string? newFilename)
@@ -137,14 +145,22 @@ public class SteganalysisProcessor
         outputStr.AppendLine($"Результаты стегоанализа изображения '{imgName}'");
 
         outputStr.AppendLine(Constants.ResultsNames.HidingDecisionDetection + " " +
-            (result.ComplexSaMethodResults is null
+            (result.ComplexSaMethodResults?.MethodSuccessful != true
             ? Constants.ResultsDefaults.IsHidingDecisionCannotBeCalculated
             : (result.ComplexSaMethodResults.IsHidingDetected ? Constants.ResultsDefaults.Detected.ToUpper() : Constants.ResultsDefaults.NotDetected.ToUpper())));
 
-        outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.ChiSqrValue) + Common.Tools.GetValueAsPercents(chiRes?.MessageRelativeVolume ?? 0.0));
-        outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.RsValue) + Common.Tools.GetValueAsPercents(rsRes?.MessageRelativeVolume ?? 0.0));
-        outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaDetection) +
-            (!kzhaRes?.SuspiciousIntervalIsFound ?? false ? Constants.ResultsDefaults.No : Constants.ResultsDefaults.Yes));
+        if (chiRes is not null)
+        {
+            string chiVolume = double.IsFinite(chiRes.MessageRelativeVolume)
+                ? Common.Tools.GetValueAsPercents(chiRes.MessageRelativeVolume)
+                : Constants.ResultsDefaults.NoData;
+            outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.ChiSqrValue) + chiVolume);
+        }
+        if (rsRes is not null)
+            outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.RsValue) + Common.Tools.GetValueAsPercents(rsRes.MessageRelativeVolume));
+        if (kzhaRes is not null)
+            outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaDetection) + (kzhaRes.SuspiciousIntervalIsFound ? Constants.ResultsDefaults.Yes : Constants.ResultsDefaults.No));
+
         if (kzhaRes is not null && kzhaRes.SuspiciousIntervalIsFound)
         {
             outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.KzhaBitsNum) + kzhaRes.MessageBitsVolume);
@@ -155,8 +171,8 @@ public class SteganalysisProcessor
 
             if (kzhaHasRealData)
             {
-                outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.KzhaIndexes) + kzhaRes.Coefficients.ToString());
-                outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.KzhaCoeffs) +
+                outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.KzhaCoeffs) + kzhaRes.Coefficients.ToString());
+                outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.KzhaIndexes) +
                     $"[{kzhaRes.SuspiciousInterval?.leftInd}, {kzhaRes.SuspiciousInterval?.rightInd}]");
             }
 

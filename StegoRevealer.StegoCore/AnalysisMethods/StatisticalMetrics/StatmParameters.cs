@@ -82,6 +82,19 @@ public class StatmParameters
     /// <summary>Размер центра окна вычисления локальной оценки контраста</summary>
     public int ContrastCalcWindowCenterSize { get; set; } = 3;
 
+    /// <summary>
+    /// Размер внешнего квадрата для оценки локального контраста.<br/>
+    /// Должен быть нечётным и больше размера центра (центр исключается).<br/>
+    /// </summary>
+    public int ContrastCalcWindowOuterSize { get; set; } = 7;  // 9 согласно оригинальному методу
+
+    /// <summary>
+    /// Возвращать параметр масштаба Вейбулла, умноженный на 100 для удобства чтения.<br/>
+    /// При false возвращается исходный параметр формы распределения Shape
+    /// (однако он не демонстрирует рост констрастности при росте значения).<br/>
+    /// </summary>
+    public bool ContrastCalcUseScale { get; set; } = true;
+
     /// <summary>Использовать ли усреднение для вычисления grayscale байта (если false, будет использован BT-709 (HDTV))</summary>
     public bool ContrastCalcUseAveragedGrayscale { get; set; } = false;  // https://onlinejpgtools.com/convert-jpg-to-grayscale
 
@@ -103,4 +116,36 @@ public class StatmParameters
     {
         Image = image;
     }
+
+    /// <summary>Совпадают ли параметры вычисления для повторного использования результата в совместном анализе</summary>
+    internal bool HasSameSettings(StatmParameters other)
+    {
+        return ReferenceEquals(Image.GetScImage(), other.Image.GetScImage()) &&
+            NoiseCalcSteps == other.NoiseCalcSteps &&
+            NoiseCalcStepsDivider == other.NoiseCalcStepsDivider &&
+            NoiseCalcIntervalNumber == other.NoiseCalcIntervalNumber &&
+            NoiseCalcBlocksNumber == other.NoiseCalcBlocksNumber &&
+            NoiseCalcFixedBlocksCount == other.NoiseCalcFixedBlocksCount &&
+            NoiseCalcRowsInBlock == other.NoiseCalcRowsInBlock &&
+            SharpnessCalcWeakPixel == other.SharpnessCalcWeakPixel &&
+            SharpnessCalcStrongPixel == other.SharpnessCalcStrongPixel &&
+            SharpnessCalcGuassianKernelSize == other.SharpnessCalcGuassianKernelSize &&
+            SharpnessCalcGuassianKernelSigma == other.SharpnessCalcGuassianKernelSigma &&
+            SharpnessCalcUseScharrOperator == other.SharpnessCalcUseScharrOperator &&
+            SharpnessCalcUseAveragedGrayscale == other.SharpnessCalcUseAveragedGrayscale &&
+            SharpnessCalcExtremumsNeighborhoodSize == other.SharpnessCalcExtremumsNeighborhoodSize &&
+            SharpnessCalcCannyUpThreshold == other.SharpnessCalcCannyUpThreshold &&
+            SharpnessCalcCannyDownThreshold == other.SharpnessCalcCannyDownThreshold &&
+            BlurCalcFilterSizeK1 == other.BlurCalcFilterSizeK1 &&
+            BlurCalcFilterSizeK2 == other.BlurCalcFilterSizeK2 &&
+            BlurCalcUseAveragedGrayscale == other.BlurCalcUseAveragedGrayscale &&
+            ContrastCalcWindowCenterSize == other.ContrastCalcWindowCenterSize &&
+            ContrastCalcWindowOuterSize == other.ContrastCalcWindowOuterSize &&
+            ContrastCalcUseScale == other.ContrastCalcUseScale &&
+            ContrastCalcUseAveragedGrayscale == other.ContrastCalcUseAveragedGrayscale &&
+            EntropyMethods == other.EntropyMethods &&
+            EntropyCalcSensitivity == other.EntropyCalcSensitivity &&
+            EntropyCalcUseAveragedGrayscale == other.EntropyCalcUseAveragedGrayscale;
+    }
+
 }

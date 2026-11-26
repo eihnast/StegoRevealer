@@ -19,7 +19,7 @@ public class StatmTests
         foreach (var name in names)
         {
             string imagePath = Path.Combine(Helper.GetAssemblyDir(), "TestData", name);
-            var image = new ImageHandler(imagePath);
+            using var image = new ImageHandler(imagePath);
 
             var parameters = new StatmParameters(image);
 
@@ -33,9 +33,10 @@ public class StatmTests
             Console.WriteLine($"{names[i]}: {noises[i]}");
 
         double delta = 0.001;
-        var expectedResults = new double[] { 6.047480134869656, 6.910257506824331, 8.161471135741117, 11.35573961616765, 16.566335449520107 };
-        for (int i = 1; i < names.Count; i++)
-            Assert.IsLessThan(delta, noises[i] - expectedResults[i], $"Error with {names[i]}. Current '{names[i]}' : {noises[i]}. Expected: {expectedResults[i]} (diff is {noises[i] - expectedResults[i]})");
+        var expectedResults = new double[] { 0.6799686975052636, 2.2526174605707325, 3.7884036217453936, 6.7334734340566165, 11.540130038166415 };
+
+        for (int i = 0; i < names.Count; i++)
+            Assert.AreEqual(expectedResults[i], noises[i], delta, $"Error with {names[i]}. Current '{names[i]}' : {noises[i]}. Expected: {expectedResults[i]} (diff is {noises[i] - expectedResults[i]})");
 
         for (int i = 1; i < names.Count; i++)
             Assert.IsLessThan(noises[i], noises[i - 1], $"Error with {names[i]}. Current '{names[i]}' : {noises[i]}. Previous '{names[i - 1]}': {noises[i - 1]}");
@@ -45,16 +46,16 @@ public class StatmTests
     public void SharpnessTest()
     {
         var names = new List<string>()
-        { 
+        {
             "sharpness_common_g0.png", "sharpness_common_g0p5.png", "sharpness_common_g1.png", "sharpness_common_g2.png",
-            "sharpness_common_g3.png", "sharpness_common_g5.png", "sharpness_common_g10.png", "sharpness_common_g25.png" 
+            "sharpness_common_g3.png", "sharpness_common_g5.png", "sharpness_common_g10.png", "sharpness_common_g25.png"
         };
 
         var sharpnesses = new List<double>();
         foreach (var name in names)
         {
             string imagePath = Path.Combine(Helper.GetAssemblyDir(), "TestData", name);
-            var image = new ImageHandler(imagePath);
+            using var image = new ImageHandler(imagePath);
 
             var parameters = new StatmParameters(image);
             parameters.SharpnessCalcCannyUpThreshold = 0.7;  // Для тестового хороший: 0.7
@@ -70,9 +71,10 @@ public class StatmTests
             Console.WriteLine($"{names[i]}: {sharpnesses[i]}");
 
         double delta = 0.001;
-        var expectedResults = new double[] { 141, 55.45448584199478, 37.56594202199646, 19.833333333333332, 15.333333333333334, 10.119288512538814, 5.963027109421214, 2.4961508830135313 };
-        for (int i = 1; i < names.Count; i++)
-            Assert.IsLessThan(delta, sharpnesses[i] - expectedResults[i], $"Error with {names[i]}. Current '{names[i]}' : {sharpnesses[i]}. Expected: {expectedResults[i]} (diff is {sharpnesses[i] - expectedResults[i]})");
+        var expectedResults = new double[] { 141, 59, 39.5, 20.240791861298653, 15.5, 10.277402395547233, 5.850213671311502, 2.4961508830135313 };
+
+        for (int i = 0; i < names.Count; i++)
+            Assert.AreEqual(expectedResults[i], sharpnesses[i], delta, $"Error with {names[i]}. Current '{names[i]}' : {sharpnesses[i]}. Expected: {expectedResults[i]} (diff is {sharpnesses[i] - expectedResults[i]})");
 
         for (int i = 1; i < names.Count; i++)
             Assert.IsLessThan(sharpnesses[i - 1], sharpnesses[i], $"Error with {names[i]}. Current '{names[i]}' : {sharpnesses[i]}. Previous '{names[i - 1]}': {sharpnesses[i - 1]}");
@@ -87,7 +89,7 @@ public class StatmTests
         foreach (var name in names)
         {
             string imagePath = Path.Combine(Helper.GetAssemblyDir(), "TestData", name);
-            var image = new ImageHandler(imagePath);
+            using var image = new ImageHandler(imagePath);
 
             var parameters = new StatmParameters(image);
             parameters.BlurCalcFilterSizeK1 = 5;
@@ -103,9 +105,10 @@ public class StatmTests
             Console.WriteLine($"{names[i]}: {blurs[i]}");
 
         double delta = 0.001;
-        var expectedResults = new double[] { 1.072592800309217, 1.2450969222513288, 1.5082807570981482, 6.590850348926516, 18.214285714287755 };
-        for (int i = 1; i < names.Count; i++)
-            Assert.IsLessThan(delta, blurs[i] - expectedResults[i], $"Error with {names[i]}. Current '{names[i]}' : {blurs[i]}. Expected: {expectedResults[i]} (diff is {blurs[i] - expectedResults[i]})");
+        var expectedResults = new double[] { 1.073163973232165, 1.2453648735231533, 1.505605361195219, 6.873959004960761, 18.91537112332817 };
+
+        for (int i = 0; i < names.Count; i++)
+            Assert.AreEqual(expectedResults[i], blurs[i], delta, $"Error with {names[i]}. Current '{names[i]}' : {blurs[i]}. Expected: {expectedResults[i]} (diff is {blurs[i] - expectedResults[i]})");
 
         for (int i = 1; i < names.Count; i++)
             Assert.IsLessThan(blurs[i], blurs[i - 1], $"Error with {names[i]}. Current '{names[i]}' : {blurs[i]}. Previous '{names[i - 1]}': {blurs[i - 1]}");
@@ -114,8 +117,8 @@ public class StatmTests
     [TestMethod]
     public void ContrastTest()
     {
-        var names = new List<string>() 
-        { 
+        var names = new List<string>()
+        {
             "contrast_common_gm50.png", "contrast_common_gm20.png", "contrast_common_g0.png", "contrast_common_g15.png",
             "contrast_common_g40.png", "contrast_common_g65.png", "contrast_common_g100.png"
         };
@@ -124,7 +127,7 @@ public class StatmTests
         foreach (var name in names)
         {
             string imagePath = Path.Combine(Helper.GetAssemblyDir(), "TestData", name);
-            var image = new ImageHandler(imagePath);
+            using var image = new ImageHandler(imagePath);
 
             var parameters = new StatmParameters(image);
             parameters.ContrastCalcWindowCenterSize = 3;
@@ -139,12 +142,13 @@ public class StatmTests
             Console.WriteLine($"{names[i]}: {contrasts[i]}");
 
         double delta = 0.001;
-        var expectedResults = new double[] { 0.5646182891942103, 0.5700369446103237, 0.5775864586843207, 0.5849658258387392, 0.6033360514147779, 0.6471471717645584, 0.7618667759370277 };
-        for (int i = 1; i < names.Count; i++)
-            Assert.IsLessThan(delta, contrasts[i] - expectedResults[i], $"Error with {names[i]}. Current '{names[i]}' : {contrasts[i]}. Expected: {expectedResults[i]} (diff is {contrasts[i] - expectedResults[i]})");
+        var expectedResults = new double[] { 1.8274857963559592, 1.954431394280296, 2.027814265234686, 2.120452533534878, 2.2134318604232144, 2.371568482195235, 2.855281847744117 };
+
+        for (int i = 0; i < names.Count; i++)
+            Assert.AreEqual(expectedResults[i], contrasts[i], delta, $"Error with {names[i]}. Current '{names[i]}' : {contrasts[i]}. Expected: {expectedResults[i]} (diff is {contrasts[i] - expectedResults[i]})");
 
         for (int i = 1; i < names.Count; i++)
-            Assert.IsLessThan(contrasts[i], contrasts[i - 1], $"Error with {names[i]}. Current '{names[i]}' : {contrasts[i]}. Previous '{names[i - 1]}': {contrasts[i - 1]}");
+            Assert.IsTrue(contrasts[i] > contrasts[i - 1], $"Error with {names[i]}. Current '{names[i]}' : {contrasts[i]}. Previous '{names[i - 1]}': {contrasts[i - 1]}");
     }
 
     [TestMethod]
@@ -157,7 +161,7 @@ public class StatmTests
         foreach (var name in names)
         {
             string imagePath = Path.Combine(Helper.GetAssemblyDir(), "TestData", name);
-            var image = new ImageHandler(imagePath);
+            using var image = new ImageHandler(imagePath);
 
             var parameters = new StatmParameters(image);
             parameters.EntropyMethods = EntropyMethods.All;

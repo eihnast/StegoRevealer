@@ -38,7 +38,7 @@ public class FanMethodParametersViewModel : ParametersWindowViewModelBaseChild, 
 
     // Поля - параметры
 
-    private double _threshold = 3.401714170610843;
+    private double _threshold = FanParameters.DefaultThreshold;
     public double Threshold
     {
         get => _threshold;

@@ -16,19 +16,25 @@ public class FanResult : LoggedResult, ILoggedAnalysisResult
 
 
     /// <summary>
-    /// Массив вычисленнных центров масс
+    /// Шесть координат COM в порядке R,G; G,B; B,R. Частоты 0…127, включая DC.
     /// </summary>
     public IEnumerable<double> ComsList { get; set; } = new List<double>();
 
     /// <summary>
-    /// Обнаружено ли скрытие методом SPA
+    /// Обнаружено ли скрытие двухклассовым байесовским классификатором FAN
     /// </summary>
     public bool IsHidingDetected { get; set; } = false;
 
     /// <summary>
-    /// Вычисленное расстояние Махаланобиса
+    /// Расстояние Махаланобиса до класса чистых изображений.
     /// </summary>
     public double? MahalanobisDistance { get; set; }
+
+    /// <summary>
+    /// log(p(COM|stego) / p(COM|cover)). Сравнивается с log(Threshold).
+    /// При невозможности классификации остаётся null.
+    /// </summary>
+    public double? DecisionScore { get; set; }
 
     /// <summary>
     /// Время, затраченное на анализ

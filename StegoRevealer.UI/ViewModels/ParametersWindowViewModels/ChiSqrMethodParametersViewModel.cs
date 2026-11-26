@@ -29,6 +29,7 @@ public class ChiSqrMethodParametersViewModel : ParametersWindowViewModelBaseChil
         ExcludeZeroPairs = chiSqrParamsDto.ExcludeZeroPairs;
         UseUnifiedCategories = chiSqrParamsDto.UseUnifiedCategories;
         UsePreviousCnums = chiSqrParamsDto.UsePreviousCnums;
+        NormalizeExpectedFrequencies = chiSqrParamsDto.NormalizeExpectedFrequencies;
         UnifyingCategoriesThresholdValue = chiSqrParamsDto.UnifyingCategoriesThreshold;
         ChannelRedChecked = chiSqrParamsDto.Channels.Contains(ImgChannel.Red);
         ChannelGreenChecked = chiSqrParamsDto.Channels.Contains(ImgChannel.Green);
@@ -47,6 +48,7 @@ public class ChiSqrMethodParametersViewModel : ParametersWindowViewModelBaseChil
         result.Visualize = Visualize;
         result.ExcludeZeroPairs = ExcludeZeroPairs;
         result.UsePreviousCnums = UsePreviousCnums;
+        result.NormalizeExpectedFrequencies = NormalizeExpectedFrequencies;
         result.UseUnifiedCategories = UseUnifiedCategories;
 
         result.UnifyingCategoriesThreshold = UnifyingCategoriesThresholdValue;
@@ -99,6 +101,13 @@ public class ChiSqrMethodParametersViewModel : ParametersWindowViewModelBaseChil
     {
         get => _usePreviousCnums;
         set => this.RaiseAndSetIfChanged(ref _usePreviousCnums, value);
+    }
+
+    private bool _normalizeExpectedFrequencies = true;
+    public bool NormalizeExpectedFrequencies
+    {
+        get => _normalizeExpectedFrequencies;
+        set => this.RaiseAndSetIfChanged(ref _normalizeExpectedFrequencies, value);
     }
 
     private int _unifyingCategoriesThresholdValue = 4;

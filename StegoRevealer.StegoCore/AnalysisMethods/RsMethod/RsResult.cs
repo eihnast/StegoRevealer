@@ -18,16 +18,16 @@ public class RsResult : LoggedResult, ILoggedAnalysisResult
     /// <summary>
     /// Усреднённый относительный объём сообщения
     /// </summary>
-    public double MessageRelativeVolume { get; set; }
+    public double MessageRelativeVolume { get; set; } = double.NaN;
 
     /// <summary>
     /// Относительные объёмы сообщения по каналам
     /// </summary>
     public Dictionary<ImgChannel, double> MessageRelativeVolumesByChannels { get; set; } = new Dictionary<ImgChannel, double>()
     {
-        { ImgChannel.Red, 0.0 },
-        { ImgChannel.Green, 0.0 },
-        { ImgChannel.Blue, 0.0 }
+        { ImgChannel.Red, double.NaN },
+        { ImgChannel.Green, double.NaN },
+        { ImgChannel.Blue, double.NaN }
     };
 
     /// <summary>

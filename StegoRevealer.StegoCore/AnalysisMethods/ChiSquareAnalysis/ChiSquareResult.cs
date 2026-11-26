@@ -19,17 +19,13 @@ public class ChiSquareResult : LoggedResult, ILoggedAnalysisResult
     /// <summary>
     /// Относительный объём сообщения
     /// </summary>
-    public double MessageRelativeVolume { get; set; }
+    public double MessageRelativeVolume { get; set; } = double.NaN;
 
     /// <summary>
     /// Относительные объёмы сообщения по каналам
+    /// null при совместном расчёте каналов
     /// </summary>
-    public Dictionary<ImgChannel, double>? MessageRelativeVolumesByChannels { get; set; } = new Dictionary<ImgChannel, double>()
-    {
-        { ImgChannel.Red, 0.0 },
-        { ImgChannel.Green, 0.0 },
-        { ImgChannel.Blue, 0.0 }
-    };
+    public Dictionary<ImgChannel, double>? MessageRelativeVolumesByChannels { get; set; } = new();
 
     /// <summary>
     /// Изображение (если визуализация включена)

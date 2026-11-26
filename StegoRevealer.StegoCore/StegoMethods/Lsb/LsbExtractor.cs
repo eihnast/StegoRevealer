@@ -2,8 +2,6 @@
 using StegoRevealer.StegoCore.ImageHandlerLib;
 using StegoRevealer.StegoCore.CommonLib.TypeExtensions;
 using StegoRevealer.StegoCore.CommonLib;
-using StegoRevealer.StegoCore.StegoMethods.KochZhao;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace StegoRevealer.StegoCore.StegoMethods.Lsb;
 
@@ -18,15 +16,17 @@ public class LsbExtractor : IExtractor
     public LsbParameters Params { get; set; }
 
 
-    public LsbExtractor(ImageHandler img, 
+    public LsbExtractor(ImageHandler img,
         int? seed = null, bool interlaceChannels = true, TraverseType traverseType = TraverseType.Horizontal, int lsbNum = 1)
     {
-        Params = new LsbParameters(img);
-        Params.StegoOperation = StegoOperationType.Extracting;
-        Params.Seed = seed;
-        Params.InterlaceChannels = interlaceChannels;
-        Params.TraverseType = traverseType;
-        Params.LsbNum = lsbNum;
+        Params = new LsbParameters(img)
+        {
+            StegoOperation = StegoOperationType.Extracting,
+            Seed = seed,
+            InterlaceChannels = interlaceChannels,
+            TraverseType = traverseType,
+            LsbNum = lsbNum
+        };
     }
 
 
@@ -49,14 +49,19 @@ public class LsbExtractor : IExtractor
         var oldLsbParams = Params;
         Params = lsbParams;
 
-        result = ExtractAlgorithm();
-        Params = oldLsbParams;  // Возврат параметров
-        return result;
+        try
+        {
+            return ExtractAlgorithm();
+        }
+        finally
+        {
+            Params = oldLsbParams;  // Возврат параметров
+        }
     }
 
     // Логика метода с текущими параметрами
     private LsbExtractResult ExtractAlgorithm()
-    { 
+    {
         LsbExtractResult result = new();
         result.LogInfo($"Запущен процесс извлечения из {Params.Image.ImgName}");
 

@@ -38,18 +38,24 @@ public static class StringBitsTools
     /// </summary>
     public static string BitArrayToString(BitArray bitArray, bool linearBitArrays = true)
     {
-        BitArray actualBitArray = bitArray;
-        if (linearBitArrays)
+        int bytesNum = bitArray.Length / 8;
+        var byteArray = new byte[bytesNum];
+
+        for (int i = 0; i < bytesNum; i++)
         {
-            // Т.к. в BitArray по умолчанию 0-й элемент соответствует НЗБ
-            var reversedBitArray = new BitArray(bitArray.Length);
-            for (int i = 0; i < bitArray.Length / 8; i++)
-                for (int j = 0; j < 8; j++)
-                    reversedBitArray[i * 8 + j] = bitArray[i * 8 + (7 - j)];
-            actualBitArray = reversedBitArray;
+            for (int j = 0; j < 8; j++)
+            {
+                // Изначально заполнен нулями - обрабатываем только единицы
+                if (!bitArray[i * 8 + j])
+                    continue;
+
+                int bitPosition = linearBitArrays ? 7 - j : j;
+                byte bitMask = (byte)(1 << bitPosition);
+
+                byteArray[i] |= bitMask;
+            }
         }
 
-        byte[] byteArray = actualBitArray.ToBytes();  // Предполагаем, что биты уже в типичном порядке: НЗБ в 0-м индексе в рамках байта
         return Encoding.UTF8.GetString(byteArray);
     }
 }

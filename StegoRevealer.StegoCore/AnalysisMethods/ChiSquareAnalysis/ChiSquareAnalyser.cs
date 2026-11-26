@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using StegoRevealer.StegoCore.CommonLib;
+using System.Diagnostics;
 using Accord.Math;
 using StegoRevealer.StegoCore.ImageHandlerLib;
 using StegoRevealer.StegoCore.ImageHandlerLib.Blocks;
@@ -6,17 +7,14 @@ using StegoRevealer.StegoCore.ScMath;
 
 namespace StegoRevealer.StegoCore.AnalysisMethods.ChiSquareAnalysis;
 
-/// <summary>
-/// Стегоанализатор по методу Хи-квадрат
-/// </summary>
+/*
+ * Westfeld, A. Attacks on Steganographic Systems Breaking the Steganographic Utilities EzStego, Jsteg, Steganos, and S-Tools—and Some Lessons Learned 
+ * / A. Westfeld, A. Pfitzmann // Lecture Notes in Computer Science. – 2000. – № 1768 – С. 61–76.
+ * https://www.researchgate.net/publication/237443197_Attacks_on_Steganographic_Systems_Breaking_the_Steganographic_Utilities_EzStego_Jsteg_Steganos_and_S-Tools-and_Some_Lessons_Learned
+ */
 public class ChiSquareAnalyser
 {
     private const string MethodName = "CSA (Chi-Square Attack)";
-
-    private static readonly object _lock = new object();
-
-    private List<byte> _hidingDegrees = new();
-
     private bool _verboseLog = false;
 
     /// <summary>
@@ -29,7 +27,6 @@ public class ChiSquareAnalyser
     /// </summary>
     private Action<string>? _writeToLog = null;
 
-
     public ChiSquareAnalyser(ImageHandler image)
     {
         Params = new ChiSquareParameters(image);
@@ -40,331 +37,357 @@ public class ChiSquareAnalyser
         Params = parameters;
     }
 
-
     /// <summary>
     /// Запуск стегоанализа
     /// </summary>
-    /// <param name="verboseLog">Вести подробный лог</param>
+    /// <param name = "verboseLog">Вести подробный лог</param>
     public ChiSquareResult Analyse(bool verboseLog = false)
     {
+        using var session = AnalysisSession.Enter(Params.Image);
         _verboseLog = verboseLog;
-        var timer = Stopwatch.StartNew();
 
+        var timer = Stopwatch.StartNew();
         var result = new ChiSquareResult();
+
         _writeToLog = result.LogInfo;
         _writeToLog($"Started steganalysis by method '{MethodName}' for image '{Params.Image.ImgName}'");
 
         try
         {
-            AnalyseInner(result).Wait();
+            AnalyseInner(result);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
             result.LogError($"Fatal error while executing '{MethodName}': [{ex.GetType().Name}] {ex.Message}");
+            result.MessageRelativeVolume = double.NaN;
             result.MethodSuccessful = false;
         }
 
         timer.Stop();
         _writeToLog($"Steganalysis by method '{MethodName}' ended for {timer.ElapsedMilliseconds} ms");
-
         result.ElapsedTime = timer.ElapsedMilliseconds;
+
         return result;
     }
 
-    public async Task AnalyseInner(ChiSquareResult result)
+    private void AnalyseInner(ChiSquareResult result)
     {
-        _hidingDegrees = Enumerable.Repeat((byte)0, Params.ImgBlocks.BlocksInRow * Params.ImgBlocks.BlocksInColumn).ToList();
+        _writeToLog = result.LogInfo;
+        result.MessageRelativeVolume = double.NaN;
+        result.MessageRelativeVolumesByChannels = Params.UseSeparateChannelsCalc ? new() : null;
+        result.Image = null;
 
-        double fullness = 0.0;
-        if (!Params.UseSeparateChannelsCalc)
+        Params.Validate();
+
+        var channels = Params.Channels.Select(c => (int)c).ToArray();
+        int operations = Params.UseSeparateChannelsCalc ? channels.Length : 1;  // Если отдельно по каналам - 3 операции (независимых расчёта), иначе всё в 1 операции
+        int cnumLength = Params.UseSeparateChannelsCalc || Params.UseUnitedCnum ? 256 : channels.Length * 256;  // 768 для трёх каналов, если UseUnitedCnum = false
+        var cnums = Enumerable.Range(0, operations).Select(_ => new int[cnumLength]).ToArray();  // Счётчики для каждой операции (гистограммы по операциям)
+
+        var channelNames = Params.UseSeparateChannelsCalc
+            ? Params.Channels.Select(channel => channel.ToString()).ToArray()
+            : new[] { $"combined ({string.Join(", ", Params.Channels)})" };
+
+        _writeToLog($"CSA settings: blocks={Params.ImgBlocks.BlocksNum}; block size={Params.BlockWidth}x{Params.BlockHeight}; " +
+            $"traversal={Params.TraverseType}; accumulation={Params.UsePreviousCnums}; separate channels={Params.UseSeparateChannelsCalc}; " +
+            $"united histogram={Params.UseUnitedCnum}; exclude zero pairs={Params.ExcludeZeroPairs}; " +
+            $"exclude one category={Params.ExcludeOneColorBlocks}; unify categories={Params.UseUnifiedCategories}; " +
+            $"unifying threshold={Params.UnifyingCategoriesThreshold}; normalize expected frequencies={Params.NormalizeExpectedFrequencies}; " +
+            $"pseudocounts (cnum +1)={Params.UseIncreasedCnum}; p-value threshold={Params.Threshold:G17}");
+
+        if (Params.UseIncreasedCnum)
+            foreach (var histogram in cnums)
+                Array.Fill(histogram, 1);
+
+        var hidden = new int[operations];  // Число блоков со скрытием на основе сравнения pValue с порогом
+        var analyzedBlocks = new int[operations];  // Число проанализированных блоков (не считая тех, для которых посчитали анализ невозможным)
+        var coloring = Params.Visualize ? new byte[Params.ImgBlocks.BlocksNum] : [];  // Визуализация, если включена
+
+        var expected = new List<double>(cnumLength / 2);
+        var observed = new List<double>(cnumLength / 2);
+        var lowExpected = new List<double>(cnumLength / 2);
+        var lowObserved = new List<double>(cnumLength / 2);
+
+        var image = Params.Image.GetScImage();
+        long processedPixels = 0;
+
+        // Обходим по блокам
+        for (int index = 0; index < Params.ImgBlocks.BlocksNum; index++)
         {
-            fullness = RealizeChiSquareAttack(null, _verboseLog);
-            result.MessageRelativeVolumesByChannels = null;
-        }
-        else
-        {
-            var tasks = Params.Channels.Select(channel => Task.Run(() =>
-            {
-                var channelFullness = RealizeChiSquareAttack(channel, _verboseLog);
-                lock (_lock)
-                {
-                    result.MessageRelativeVolumesByChannels![channel] = channelFullness;
-                    _writeToLog?.Invoke($"Relative message volume at channel '{channel}': {channelFullness}");
-                }
-            }));
+            if (index % 32 == 0)
+                AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
 
-            await Task.WhenAll(tasks);
-            fullness = result.MessageRelativeVolumesByChannels!.Values.Average();
-        }
+            var block = BlocksTraverseHelper.GetBlockIndexesBy2DLinearIndex(index, Params.ImgBlocks, Params.TraverseType);
+            var blockCoords = Params.ImgBlocks[block.Y, block.X];
+            long blockPixels = (long)(blockCoords.Rd.X - blockCoords.Lt.X + 1) * (blockCoords.Rd.Y - blockCoords.Lt.Y + 1);  // Количество пикселей в блоке
+            processedPixels += blockPixels;
 
-        result.MessageRelativeVolume = fullness;  // Относительный объём скрытого сообщения
-        _writeToLog?.Invoke($"Average relative message volume = {result.MessageRelativeVolume}");
+            // Сколько всего обработаем значений цветовых байт
+            long sampleSize = Params.UsePreviousCnums ? processedPixels : blockPixels;
+            if (!Params.UseSeparateChannelsCalc)
+                sampleSize *= channels.Length;
 
-        // Визуализация скрытия на изображении целиком
-        if (Params.Visualize)
-            result.Image = ColorizeAllImage(_hidingDegrees, 100);
-    }
+            if (!Params.UsePreviousCnums)  // Если не используем накопление - для каждого блока считаем с 0
+                foreach (var histogram in cnums)
+                    Array.Fill(histogram, Params.UseIncreasedCnum ? 1 : 0);
 
-    private double RealizeChiSquareAttack(ImgChannel? channel = null, bool verboseLog = false)
-    {
-        var cnumArr = new int[Params.UseUnitedCnum || Params.UseSeparateChannelsCalc ? 256 : Params.Channels.Count * 256];
-        cnumArr = Enumerable.Repeat(Params.UseIncreasedCnum ? 1 : 0, cnumArr.Length).ToArray();
-
-        double fullness = 0.0;  // Относительная заполненность контейнера
-        int blockNumber = 0;  // Счётчик блоков
-
-        var traversalOptions = Params.GetTraversalOptions();
-        if (Params.UseSeparateChannelsCalc && channel is not null)
-            traversalOptions.Channels = [channel.Value];
-        var iterator = BlocksTraverseHelper.GetForLinearAccessBlocksIndexes(Params.ImgBlocks, traversalOptions);
-
-        foreach (var block in iterator)
-        {
-            var blockPixelsIndexes = Params.ImgBlocks[block.Y, block.X];
-
-            // Формирование массива количеств цветов
-            if (Params.UsePreviousCnums)
-                AddCnumArrays(cnumArr, CreateCnumArr(blockPixelsIndexes));
-            else
-                cnumArr = CreateCnumArr(blockPixelsIndexes);
-
-            // Создание массивов наблюдаемых и ожидаемых величин
-            var (expected, observed) = CreateChiArrays(cnumArr);
-
-            // Объединение низкочастотных категорий, если задана настройка
-            if (Params.UseUnifiedCategories && expected.Count >= 2)
-                (expected, observed) = UnifyCategories(expected, observed);
-
-            // Вычисление результатов оценки
-            if (expected.Count() == 1 && Params.ExcludeOneColorBlocks)
-                continue;
-
-            var chiSqr = MathMethods.ChiSqr(expected, observed);
-            var blockContainsHiddenInfo = chiSqr.pValue > Params.Threshold;
-            if (blockContainsHiddenInfo)
-                fullness += 1;  // +1 блок со встроенной информацией
-
-            // Если необходима - визуализация скрытия в блоке: запись нужного канала для блока
-            if (Params.Visualize && blockContainsHiddenInfo)
-                _hidingDegrees[blockNumber]++;
-
-            blockNumber++;
-
-            // Подробное логирование
-            if (verboseLog)
-            {
-                int pixelsNum = (blockPixelsIndexes.Rd.Y - blockPixelsIndexes.Lt.Y + 1) * (blockPixelsIndexes.Rd.X - blockPixelsIndexes.Lt.X + 1);
-                _writeToLog?.Invoke($"Block {blockNumber}: block contains {pixelsNum} pixels; " + 
-                    string.Format("Chi-Square statistic: {0:f2}; P-Value: {1:f2}", chiSqr.statistic, chiSqr.pValue));
-            }
-        }
-
-        fullness /= blockNumber;  // Делим количество заполненных блоков на количество всех блоков
-        return fullness;
-    }
-
-    /// <summary>
-    /// Визуализирует скрытие во всём изображении поблочно
-    /// </summary>
-    /// <param name="hidingDegreesInBlocks">Массив степеней скрытия в каждом блоке (0 - без скрытия, 1 - в одном канале, 2 - в двух каналах, 3 - в трёх каналах)</param>
-    /// <param name="colorMaxOffset">Смещение цвета для 3-й степени</param>
-    private ImageHandler ColorizeAllImage(List<byte> hidingDegreesInBlocks, int colorMaxOffset = 100)
-    {
-        var colorizedImage = Params.Image.Clone();
-
-        // Используется обход координат - можно запускать обход старого изображения
-        var traversalOptions = Params.GetTraversalOptions();
-        var iterator = BlocksTraverseHelper.GetForLinearAccessBlocksIndexes(Params.ImgBlocks, traversalOptions);
-
-        int i = 0;
-        foreach (var blockIndexes in iterator)
-        {
-            var coords = Params.ImgBlocks[blockIndexes.Y, blockIndexes.X];
-            byte hidingDegree = hidingDegreesInBlocks[i];
-            var channelId = hidingDegree == 0 ? (int)ImgChannel.Green : (int)ImgChannel.Red;
-            int offset = hidingDegree == 0 ? colorMaxOffset / 3 * 2 : (Params.UseSeparateChannelsCalc ? colorMaxOffset / 3 * hidingDegree : colorMaxOffset);
-
-            for (int y = coords.Lt.Y; y <= coords.Rd.Y; y++)
-            {
-                for (int x = coords.Lt.X; x <= coords.Rd.X; x++)
-                {
-                    var colorByte = colorizedImage.ImgArray[y, x, channelId];
-                    var newValue = Convert.ToByte(Math.Min((int)colorByte + offset, 255));
-                    colorizedImage.ImgArray[y, x, channelId] = newValue;
-                }
-            }
-
-            i++;
-        }
-
-        return colorizedImage;
-    }
-
-    /// <summary>
-    /// Объединяет низкочастотные категории
-    /// </summary>
-    /// <param name="oldExpected">Список ожидаемых значений категорий</param>
-    /// <param name="oldObserved">Список наблюдаемых значений категорий</param>
-    /// <returns>Новые списки ожидаемых и наблюдаемых значений</returns>
-    /// <exception cref="ArgumentException">Размеры список ожидаемых и наблюдаемых значений не совпадают</exception>
-    private (List<double> expected, List<double> observed) UnifyCategories(List<double> oldExpected, List<double> oldObserved)
-    {
-        if (oldExpected.Count != oldObserved.Count)
-            throw new ArgumentException("Sizes of arrays oldExpected and oldObserved is not equal");
-
-        var newExpected = new List<double>();
-        var newObserved = new List<double>();
-        var toUnifyExpected = new List<double>();
-        var toUnifyObserved = new List<double>();
-
-        // Отбор подходящих по порогу категорий
-        for (int i = 0; i < oldExpected.Count; i++)
-        {
-            var expectedValue = oldExpected[i];
-            if (expectedValue > Params.UnifyingCategoriesThreshold)
-            {
-                newExpected.Add(expectedValue);
-                newObserved.Add(oldObserved[i]);
-            }
-            else
-            {
-                toUnifyExpected.Add(expectedValue);
-                toUnifyObserved.Add(oldObserved[i]);
-            }
-        }
-
-        // Цикл объединения категорий
-        bool unified = false;
-        while (!unified)
-        {
-            unified = true;  // По умолчанию считаем новую итерацию последней
-
-            // Объединяем соседние категории
-            for (int i = 0; i < toUnifyExpected.Count / 2; i++)
-            {
-                toUnifyExpected[2 * i] += toUnifyExpected[2 * i + 1];
-                toUnifyExpected[2 * i + 1] = -1;
-                toUnifyObserved[2 * i] += toUnifyObserved[2 * i + 1];
-                toUnifyObserved[2 * i + 1] = -1;
-            }
-
-            // Переносим достаточно высокочастотные категории в основной массив
-            for (int i = 0; i < toUnifyExpected.Count; i++)
-                if (toUnifyExpected[i] > Params.UnifyingCategoriesThreshold)
-                {
-                    newExpected.Add(toUnifyExpected[i]);
-                    toUnifyExpected[i] = -1;
-                    newObserved.Add(toUnifyObserved[i]);
-                    toUnifyObserved[i] = -1;
-                }
-
-            // Удаляем из массивов объединений удалённые и перенесённые элементы
-            toUnifyExpected.RemoveAll(val => val.Equals(-1));
-            toUnifyObserved.RemoveAll(val => val.Equals(-1));
-
-            // Решаем проблему последней категории
-            if (toUnifyExpected.Count == 1)
-            {
-                if (toUnifyExpected[0] > Params.UnifyingCategoriesThreshold)  // Если удовлетворяет порогу
-                {
-                    newExpected.Add(toUnifyExpected[0]);
-                    newObserved.Add(toUnifyObserved[0]);
-                }
-                else  // Если последняя категория не удовлетворяет порогу
-                {
-                    var unifingCatIndex = newExpected.IndexOf(newExpected.Min());  // Минимальная категория
-                    newExpected[unifingCatIndex] += toUnifyExpected[0];
-                    newObserved[unifingCatIndex] += toUnifyObserved[0];
-                }
-            }
-            else if (toUnifyExpected.Count > 0)
-                unified = false;  // Категорий больше 0 и она и 1 => продолжаем объединение
-        }
-
-        return (newExpected, newObserved);
-    }
-
-    /// <summary>
-    /// Формирует массивы ожидаемых и наблюдаемых значений
-    /// </summary>
-    /// <param name="cnum">Массив количества появлений цветов</param>
-    /// <returns>Списки ожидаемых и наблюдаемых значений категорий</returns>
-    private (List<double> expected, List<double> observed) CreateChiArrays(int[] cnum)
-    {
-        int arraysLength = cnum.Length / 2;
-        var expected = new List<double>();
-        var observed = new List<double>();
-
-        for (int i = 0; i < arraysLength; i++)
-        {
-            double expectedValue = (double)(cnum[2 * i] + cnum[2 * i + 1]) / 2;
-            double observedValue = (double)cnum[2 * i];
-
-            if (expectedValue > 0 || !Params.ExcludeZeroPairs)
-            {
-                expected.Add(expectedValue);
-                observed.Add(observedValue);
-            }
-        }
-
-        return (expected, observed);
-    }
-
-    // Добавляет к первому массиву CnumArr значения второго
-    private static void AddCnumArrays(int[] mainArray, int[] newArray)
-    {
-        if (mainArray.Length != newArray.Length)
-            throw new ArgumentException("Sizes of mainArray and newArray for adding Cnum is not equal");
-
-        for (int i = 0; i < newArray.Length; i++)
-            mainArray[i] += newArray[i];
-    }
-
-    /// <summary>
-    /// Формирует CnumArr - ColorsNumArray, массив количества интенсивности цветов пикселей (массив количества появлений цветов)
-    /// </summary>
-    /// <param name="pixels">Одномерный массив всех пикселей</param>
-    /// <returns>Массив количества появлений цветов</returns>
-    private int[] CreateCnumArr(BlockCoords blockCoords)
-    {
-        var imar = Params.Image.ImgArray;
-        if (Params.UseUnitedCnum || Params.UseSeparateChannelsCalc)  // Если считаем только значения интенсивности без учёта канала
-        {
-            var cnum = Enumerable.Repeat(0, 256).ToArray();
-            
+            // Считаем частоты цветов
             for (int y = blockCoords.Lt.Y; y <= blockCoords.Rd.Y; y++)
             {
+                var row = image.GetPixelRow(y);
                 for (int x = blockCoords.Lt.X; x <= blockCoords.Rd.X; x++)
                 {
-                    var pixel = imar[y, x];
-                    foreach (var channel in Params.Channels)
+                    var pixel = row[x];
+                    for (int c = 0; c < channels.Length; c++)
                     {
-                        var channelIndex = (int)channel;
-                        var colorByte = pixel[channelIndex];
-                        cnum[colorByte]++;
+                        int histogramIndex = 0;
+                        int valueIndex = pixel[channels[c]];
+
+                        if (Params.UseSeparateChannelsCalc)
+                            histogramIndex = c;
+                        else if (!Params.UseUnitedCnum)
+                            valueIndex += c * 256;
+
+                        cnums[histogramIndex][valueIndex]++;
                     }
                 }
             }
-            return cnum;
-        }
-        else  // Если считаем количество значений интенсивности для каждого канала отдельно
-        {
-            var cnum = Enumerable.Repeat(0, Params.Channels.Count * 256).ToArray();
-            for (int y = blockCoords.Lt.Y; y < blockCoords.Rd.Y; y++)
+
+            // Из полученных частот цветов формируем массивы наблюдаемых и ожидаемых значений
+            for (int operation = 0; operation < operations; operation++)
             {
-                for (int x = blockCoords.Lt.X; x < blockCoords.Rd.X; x++)
+                expected.Clear();
+                observed.Clear();
+
+                // Формируем массивы
+                var cnum = cnums[operation];
+                for (int i = 0; i < cnumLength; i += 2)
                 {
-                    var pixel = imar[y, x];
-                    for (int ch = 0; ch < Params.Channels.Count; ch++)
+                    double value = ((double)cnum[i] + cnum[i + 1]) / 2;
+                    if (value > 0 || !Params.ExcludeZeroPairs)
                     {
-                        var channel = Params.Channels[ch];
-                        var channelIndex = (int)channel;
-                        var colorByte = pixel[channelIndex];
-                        cnum[ch * 256 + colorByte]++;
+                        expected.Add(value);
+                        observed.Add(cnum[i]);
                     }
                 }
+
+                // Объединяем низкочастотные категории
+                int categoriesBeforeUnifying = expected.Count;
+                if (Params.UseUnifiedCategories && expected.Count >= 2)
+                    UnifyCategories(expected, observed, lowExpected, lowObserved);
+
+                // Проверяем, что блок можем проанализировать
+                if (expected.Count == 0 || (expected.Count == 1 && Params.ExcludeOneColorBlocks))
+                {
+                    if (_verboseLog)
+                        _writeToLog($"Block {index + 1}, channel {channelNames[operation]}: samples={sampleSize}; " +
+                            $"categories before/after unifying={categoriesBeforeUnifying}/{expected.Count}; skipped: insufficient categories.");
+                    continue;
+                }
+
+                // Пустую наблюдаемую выборку нельзя использовать для нормировки.
+                // Пропускаем такую проверку, чтобы не получить деление на ноль или ложное pValue = 1.
+                if (Params.NormalizeExpectedFrequencies && !observed.Any(value => value > 0))
+                {
+                    if (_verboseLog)
+                        _writeToLog($"Block {index + 1}, channel {channelNames[operation]}: skipped: observed total is zero; cannot normalize expected frequencies.");
+                    continue;
+                }
+
+                // Анализ по критерию Хи-квадрат и расчёт и сравнение pValue
+                analyzedBlocks[operation]++;
+                var chi = MathMethods.ChiSqr(expected, observed, normalizeExpectedFrequencies: Params.NormalizeExpectedFrequencies);
+                if (chi.pValue > Params.Threshold)  // Считаем по порогу для автоматической попытки определения объёма встроенных данных вместо поиска перепадов на гистограмме
+                {
+                    hidden[operation]++;
+
+                    // Считаем, в скольки каналах этот блок помечен как hidden, если анализ раздельный по каналам
+                    // те блоки, для которых больше каналов вернуло, что со скрытием, будут более "красными"
+                    if (Params.Visualize)
+                        coloring[block.Y * Params.ImgBlocks.BlocksInRow + block.X]++;
+                }
+
+                if (_verboseLog)
+                {
+                    double expectedScale = 1;
+                    if (Params.NormalizeExpectedFrequencies)
+                        expectedScale = observed.Sum() / expected.Sum();
+
+                    _writeToLog($"Block {index + 1}, channel {channelNames[operation]}: samples={sampleSize}; " +
+                        $"categories before/after unifying={categoriesBeforeUnifying}/{expected.Count}; " +
+                        $"degrees of freedom={Math.Max(1, expected.Count - 1)}; expected scale={expectedScale:G17}; " +
+                        $"minimum expected={expected.Min() * expectedScale:G17}; " +
+                        $"statistic={chi.statistic:G17}; p-value={chi.pValue:G17}; positive={chi.pValue > Params.Threshold}");
+                }
             }
-            return cnum;
+        }
+
+        double overallVolume = 0;
+        for (int operation = 0; operation < operations; operation++)
+        {
+            // Если не оказалось ни одного пригодного для анализа блока - NaN
+            double volume = analyzedBlocks[operation] == 0 ? double.NaN : (double)hidden[operation] / analyzedBlocks[operation];  // Относительный объём встраивания
+
+            overallVolume += volume;
+            if (Params.UseSeparateChannelsCalc)  // Если по каналам - дописываем в соответствующий результат
+                result.MessageRelativeVolumesByChannels![(ImgChannel)channels[operation]] = volume;
+
+            int skipped = Params.ImgBlocks.BlocksNum - analyzedBlocks[operation];
+            _writeToLog($"CSA channel {channelNames[operation]}: analyzed={analyzedBlocks[operation]}; skipped={skipped}; positive (hidden)={hidden[operation]}");
+
+            if (analyzedBlocks[operation] == 0)
+                result.LogWarning($"Insufficient data for CSA channel {channelNames[operation]}: no usable checks. The volume estimate is unavailable.");
+            else
+                _writeToLog($"Relative message volume at channel {channelNames[operation]} = {volume:G17}");
+        }
+
+        // Если по одному из каналов - NaN, общей оценки не будет
+        result.MessageRelativeVolume = overallVolume / operations;
+        if (double.IsFinite(result.MessageRelativeVolume))
+            _writeToLog($"Average relative message volume = {result.MessageRelativeVolume:G17}");
+        else
+            result.LogWarning("Average CSA volume estimate is unavailable: insufficient data for at least one selected channel.");
+
+        if (Params.Visualize)
+        {
+            result.Image = Params.Image.DeepClone();
+            result.Image.GetScImage().EditPixelRows((y, row) =>
+            {
+                int blockY = y / Params.BlockHeight;
+                if (blockY >= Params.ImgBlocks.BlocksInColumn)
+                    return;
+
+                for (int x = 0; x < row.Length; x++)
+                {
+                    int blockX = x / Params.BlockWidth;
+                    if (blockX >= Params.ImgBlocks.BlocksInRow)
+                        break;
+
+                    int coloringBlockValue = coloring[blockY * Params.ImgBlocks.BlocksInRow + blockX];
+                    int strength = 66;
+
+                    if (coloringBlockValue > 0)
+                        strength = Params.UseSeparateChannelsCalc ? 100 * coloringBlockValue / channels.Length : 100;
+
+                    var pixel = row[x];
+                    int red = coloringBlockValue == 0 ? 0 : 255;
+                    int green = coloringBlockValue == 0 ? 255 : 0;
+
+                    row[x] = new ScPixel(
+                        MixChannel(pixel.Red, red, strength),
+                        MixChannel(pixel.Green, green, strength),
+                        MixChannel(pixel.Blue, 0, strength),
+                        pixel.Alpha);
+                }
+            });
+        }
+    }
+
+    // Раскрашивание пикселя для визуализации
+    private static byte MixChannel(byte original, int target, int strength)
+    {
+        return (byte)((original * (255 - strength) + target * strength + 127) / 255);
+    }
+
+    // Объединение низкочастотных категорий
+    private void UnifyCategories(List<double> expected, List<double> observed, List<double> lowExpected, List<double> lowObserved)
+    {
+        lowExpected.Clear();
+        lowObserved.Clear();
+
+        // Нормальные категории переписываем в начало, те, которые меньше порога записываем в отдельные массивы
+        int kept = 0;
+        for (int i = 0; i < expected.Count; i++)
+        {
+            if (expected[i] > Params.UnifyingCategoriesThreshold)
+            {
+                expected[kept] = expected[i];
+                observed[kept] = observed[i];
+                kept++;
+            }
+            else
+            {
+                lowExpected.Add(expected[i]);
+                lowObserved.Add(observed[i]);
+            }
+        }
+
+        // Из изначальных массивов убираем лишние данные (хвосты, если сохранённых категорий меньше всего изначальных)
+        expected.RemoveRange(kept, expected.Count - kept);
+        observed.RemoveRange(kept, observed.Count - kept);
+
+        // Обходим низкочастотные, добавляем к текущей каждую следующую и убираем в основной массив, когда достигает порога
+        while (lowExpected.Count > 1)
+        {
+            int remaining = 0;
+            for (int i = 0; i < lowExpected.Count; i += 2)
+            {
+                double e = lowExpected[i];
+                double o = lowObserved[i];
+
+                if (i + 1 < lowExpected.Count)
+                {
+                    e += lowExpected[i + 1];
+                    o += lowObserved[i + 1];
+                }
+
+                if (e > Params.UnifyingCategoriesThreshold)
+                {
+                    expected.Add(e);
+                    observed.Add(o);
+                }
+                else
+                {
+                    lowExpected[remaining] = e;
+                    lowObserved[remaining] = o;
+                    remaining++;
+                }
+            }
+
+            lowExpected.RemoveRange(remaining, lowExpected.Count - remaining);
+            lowObserved.RemoveRange(remaining, lowObserved.Count - remaining);
+        }
+
+        // Если осталась категориях
+        if (lowExpected.Count == 1)
+        {
+            if (expected.Count == 0)  // Если единственная категория - записываем
+            {
+                expected.Add(lowExpected[0]);
+                observed.Add(lowObserved[0]);
+            }
+            else  // Иначе последнюю оставшуюся категорию добавляем к минимальной по ожидаемым частотам
+            {
+                int minimum = 0;
+
+                for (int i = 1; i < expected.Count; i++)
+                    if (expected[i] < expected[minimum])
+                        minimum = i;
+
+                expected[minimum] += lowExpected[0];
+                observed[minimum] += lowObserved[0];
+            }
         }
     }
 }
+
+#region Notes
+
+/*
+ * При оценке частот сразу по всему изображению гораздо легче пропустить встроенные сообщения не очень больших объёмов. Фактически, такой способ имел бы точность (шанс обнаружения), сильно зависящую от (неизвестному стегоаналитику) объёму встраивания - при близких к 100 и вероятность обнаружения высокая, при более низких в любых местах встраивания - и шанс обнаружения низкий. Но не зная заранее объём встраивания, и не имея дополнительных аналитических/эмпирических данных крайне тяжело было бы оценить и точность полученной оценки, т.е. такую оценку в принципе сложно интерпретировать с точки зрения СА.
+ * При оценке без накопления: главная проблема - меньше статистических данных при оценке одной строки, а значит, и сложнее отклонить устойчивое отклонение от случайного (вообще говоря, в обе стороны: т.е. можем ошибочно оценить строку как аномальную, так и аномальную строку "пропустить").
+ * При этом накопление всё так же лучше показывает аномалии на большем объёме встраивания: если сохраняется при накопление большое отклонение, то оно есть. Однако при нём возможна и лучшая подтверждаемость аномалий на меньших объёмах и в отдельных участках при последовательном обходе, и вероятность обнаружения скрытия не зависит только от объёма встроенных данных (хотя и продолжает влиять).
+ * В некотором роде, при использовании накопления мы принимаем риск "размытия"/"заглушения" отдельных и небольших или слабо проявленных, но реальных аномалий (встраивания), но защищаемся от постоянных случайных вбросов аномальных наблюдений на каждой отдельной строке из-за потенциального недостатка данных.
+ * (Везде тут с точки зрения CSA "аномальность"/"отклонение" - это равномерность, равновероятность исходов (близость значений частот), т.к. это и есть маркер встраивания).
+ * Фактически, для изображений с "длинными" строками ("блоками" в общем случае) накопление может быть излишним или даже более вредным - если для каждой "строки" достаточно статистических данных, при определённом их объёме накопление может стать "большим риском" и ухудшать точность, но это в равной степени зависит и от реального распределения частот (при малом дисбалансе частот в пустом контейнере результат может быть сильно ошибочным - т.е. требуется, как минимум, согласно гипотезе метода CSA получить оценку того, какие дисбалансы частот можно считать "естественны" для незаполненного изображения (если согласно CSA считаем, что в изображениях без встраивания дисбаланс должен быть заметно выше); т.е. вопрос отключения накопления для "длинных" изображений требует по-хорошему отдельного исследования и получения неких эмпирических оценок).
+ * В статистике Пирсона в числителе квадрат сильнее увеличивает перекос значений. Поэтому после накопленной части со встроенным сообщением (где ~поровну частоты) быстрее "восстанавливаемся" и получаем оценки не заполненных строк.
+ * В целом, CSA лучше всего работает со встраиванием в начале изображения: с накоплением лучше и точнее подтверждается аномальность и наличие встроенных данных, а затем "пустые" строки довольно быстро (из-за квадратичного роста разницы в числителе статистике Пирсона) "сбивают" накопленную статистику (если их остаётся достаточно, зависит, конечно, и от длин строк), благодаря чему из-за них формируется условно более-менее корректная оценка доли "пустых", не-аномальных. Т.е. именно такой сценарий лучше всего должен детектироваться методом, встраивания в середину/конец даже при том же контейнере и объёме сообщения - теоретически, сильнее сбивают оценку долей заполненных и нет.
+ * Скрытые сообщения низкого объёма в начале изображения принципиально тяжело обнаружить: накопления ещё не произошло, и статистических данных мало для более корректной оценки по критерию Хи-квадрат Пирсона. Особенно проблемно для малых изображений. Тут и возникает в т.ч. проблема, что тяжело отличить аномалии малого объёма статистических данных (которые тут в обе стороны работают в начале анализа) от малого объёма встроенных данных в начале и от зашумлённости контейнера в целом (т.е. близости частот на незаполенном изображении).
+ * Разумный выход - скользящее окно с захватом нескольких строк вместо накопления overall, но это уже де-факто другой метод (хотя и на основе CSA, отдельное расширение) - см. "Defending Against Statistical Steganalysis" (Niels Provos).
+ */
+
+#endregion

@@ -22,6 +22,8 @@ public class ChiSqrParamsDto : IParamsDto<ChiSquareParameters>
 
     public bool UsePreviousCnums { get; set; } = true;
 
+    public bool NormalizeExpectedFrequencies { get; set; } = true;
+
     public int UnifyingCategoriesThreshold { get; set; } = 4;
 
     public double Threshold { get; set; } = 0.95;
@@ -45,6 +47,7 @@ public class ChiSqrParamsDto : IParamsDto<ChiSquareParameters>
         ExcludeZeroPairs = parameters.ExcludeZeroPairs;
         UseUnifiedCategories = parameters.UseUnifiedCategories;
         UsePreviousCnums = parameters.UsePreviousCnums;
+        NormalizeExpectedFrequencies = parameters.NormalizeExpectedFrequencies;
         UnifyingCategoriesThreshold = parameters.UnifyingCategoriesThreshold;
         Threshold = parameters.Threshold;
 
@@ -67,6 +70,7 @@ public class ChiSqrParamsDto : IParamsDto<ChiSquareParameters>
         parameters.ExcludeZeroPairs = ExcludeZeroPairs;
         parameters.UseUnifiedCategories = UseUnifiedCategories;
         parameters.UsePreviousCnums = UsePreviousCnums;
+        parameters.NormalizeExpectedFrequencies = NormalizeExpectedFrequencies;
         parameters.UnifyingCategoriesThreshold = UnifyingCategoriesThreshold;
         parameters.Threshold = Threshold;
 

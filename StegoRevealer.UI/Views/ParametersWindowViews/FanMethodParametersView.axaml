@@ -9,7 +9,7 @@
 			 x:DataType="vm:FanMethodParametersViewModel">
 
 	<Design.DataContext>
-		<vm:KzhaMethodParametersViewModel/>
+		<vm:FanMethodParametersViewModel/>
 	</Design.DataContext>
 
 	<Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
@@ -29,13 +29,14 @@
 						HorizontalAlignment="Center">
 				<DockPanel LastChildFill="True"
 						   Margin="0 15 0 0" HorizontalAlignment="Left">
-					<Label Content="{Binding L[Params.Fan.ComThreshold], StringFormat='{}{0}:'}"
+					<Label Content="{Binding L[Params.Fan.LikelihoodRatioThreshold], StringFormat='{}{0}:'}"
 						   FontSize="12" Foreground="#FFE0E0E0"
 						   Padding="0" HorizontalContentAlignment="Left"
                            Background="{x:Null}" BorderBrush="{x:Null}"
 						   VerticalAlignment="Center"/>
 					<TextBox Name="Threshold"
 							 Text="{Binding Path=Threshold}"
+                             ToolTip.Tip="{Binding L[Params.Fan.LikelihoodRatioTooltip]}"
 							 FontSize="12"
 							 MinWidth="150" MinHeight="25" MaxHeight="25"
 							 Padding="8 1 8 1" Margin="10 0 0 0"

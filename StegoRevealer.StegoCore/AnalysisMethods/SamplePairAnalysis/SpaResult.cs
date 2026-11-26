@@ -14,26 +14,15 @@ public class SpaResult : LoggedResult, ILoggedAnalysisResult
         return this;
     }
 
-
     /// <summary>
     /// Усреднённый оценённый относительный объём встроенных данных
     /// </summary>
-    public double MessageRelativeVolume { get; set; } = 0.0;
+    public double MessageRelativeVolume { get; set; } = double.NaN;
 
     /// <summary>
     /// Оценённые относительные объёмы встроенных данных
     /// </summary>
-    public Dictionary<ImgChannel, double> MessageRelativeVolumesByChannels { get; set; } = new Dictionary<ImgChannel, double>
-    {
-        { ImgChannel.Red, 0.0 },
-        { ImgChannel.Green, 0.0 },
-        { ImgChannel.Blue, 0.0 }
-    };
-
-    /// <summary>
-    /// Обнаружено ли скрытие методом SPA
-    /// </summary>
-    public bool IsHidingDetected { get; set; }
+    public Dictionary<ImgChannel, double> MessageRelativeVolumesByChannels { get; set; } = new();
 
     /// <summary>
     /// Время, затраченное на анализ

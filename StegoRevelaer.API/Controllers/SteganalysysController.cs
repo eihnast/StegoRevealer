@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+ï»¿using Microsoft.AspNetCore.Mvc;
 using StegoRevealer.Common;
 using StegoRevealer.StegoCore.AnalysisMethods.ChiSquareAnalysis;
 using StegoRevealer.StegoCore.AnalysisMethods.ComplexAnalysis;
@@ -18,6 +18,7 @@ using StegoRevelaer.API.Services;
 namespace StegoRevelaer.API.Controllers;
 
 [ApiController]
+[ServiceFilter(typeof(AnalysisRequestGate))]
 [Route("api/sa/[action]")]
 public class SteganalysysController : ControllerBase
 {
@@ -27,7 +28,7 @@ public class SteganalysysController : ControllerBase
     {
         _logger = logger;
     }
-    
+
     [HttpGet]
     public async Task<IActionResult> GetDecisionAsync(string path, bool verboseResult = false) => await ComplexSsaAsync(path, verboseResult);
 
@@ -37,24 +38,28 @@ public class SteganalysysController : ControllerBase
         try
         {
             if (string.IsNullOrEmpty(path))
-                return GetBadRequest("Ïåðåäàí ïóñòîé ïóòü èçîáðàæåíèÿ");
+                return GetBadRequest("ÐŸÐµÑ€ÐµÐ´Ð°Ð½ Ð¿ÑƒÑÑ‚Ð¾Ð¹ Ð¿ÑƒÑ‚ÑŒ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             var image = CreateImageHandler(path);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
 
             ComplexSaMethodResult? result = null;
             var complesSa = new ComplexSaMethodAnalyser(image);
-            await Task.Run(() => result = complesSa.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = complesSa.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(new
             {
-                result?.IsHidingDetected,
+                IsHidingDetected = result?.MethodSuccessful == true ? result.IsHidingDetected : (bool?)null,
+                MethodSuccessful = result?.MethodSuccessful ?? false,
                 steganalysisResult = verboseResult ? result : null
             });
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -73,22 +78,26 @@ public class SteganalysysController : ControllerBase
             var imgPath = await TryGetImage(request);
 
             if (string.IsNullOrEmpty(imgPath))
-                return GetBadRequest("Íå óäàëîñü çàãðóçèòü óêàçàííîå èçîáðàæåíèå");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ Ð·Ð°Ð³Ñ€ÑƒÐ·Ð¸Ñ‚ÑŒ ÑƒÐºÐ°Ð·Ð°Ð½Ð½Ð¾Ðµ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ðµ");
 
             var image = CreateImageHandler(imgPath);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             ComplexSaMethodResult? result = null;
             var complexSsaParams = request.CreateParameters(image);
             var complexSsa = new ComplexSaMethodAnalyser(complexSsaParams);
-            await Task.Run(() => result = complexSsa.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = complexSsa.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result?.HasErrors is null or true
                 ? new { Result = result, Errors = result?.GetErrors() }
                 : result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -105,16 +114,18 @@ public class SteganalysysController : ControllerBase
         try
         {
             if (string.IsNullOrEmpty(path))
-                return GetBadRequest("Ïåðåäàí ïóñòîé ïóòü èçîáðàæåíèÿ");
+                return GetBadRequest("ÐŸÐµÑ€ÐµÐ´Ð°Ð½ Ð¿ÑƒÑÑ‚Ð¾Ð¹ Ð¿ÑƒÑ‚ÑŒ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             var image = CreateImageHandler(path);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
 
             var jointAnalysisParams = new JointAnalysisMethodsParameters();
 
-            // Ñîçäàíèå ïàðàìåòðîâ âñåõ àíàëèçàòîðîâ
+            // Ð¡Ð¾Ð·Ð´Ð°Ð½Ð¸Ðµ Ð¿Ð°Ñ€Ð°Ð¼ÐµÑ‚Ñ€Ð¾Ð² Ð²ÑÐµÑ… Ð°Ð½Ð°Ð»Ð¸Ð·Ð°Ñ‚Ð¾Ñ€Ð¾Ð²
             jointAnalysisParams.ChiSquareParameters = new ChiSquareParameters(image);
             jointAnalysisParams.RsParameters = new RsParameters(image);
             jointAnalysisParams.SpaParameters = new SpaParameters(image);
@@ -124,11 +135,15 @@ public class SteganalysysController : ControllerBase
             jointAnalysisParams.StatmParameters = new StatmParameters(image);
             jointAnalysisParams.ComplexSaMethodParameters = new ComplexSaMethodParameters(image);
 
-            var result = await JointAnalysisStarter.Start(jointAnalysisParams);
+            var result = await JointAnalysisStarter.Start(jointAnalysisParams, HttpContext.RequestAborted);
 
-            ClearTempForProcessedImage(image);
+
 
             return new JsonResult(result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -147,21 +162,25 @@ public class SteganalysysController : ControllerBase
             var imgPath = await TryGetImage(request);
 
             if (string.IsNullOrEmpty(imgPath))
-                return GetBadRequest("Íå óäàëîñü çàãðóçèòü óêàçàííîå èçîáðàæåíèå");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ Ð·Ð°Ð³Ñ€ÑƒÐ·Ð¸Ñ‚ÑŒ ÑƒÐºÐ°Ð·Ð°Ð½Ð½Ð¾Ðµ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ðµ");
 
             var image = CreateImageHandler(imgPath);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             var jointAnalysisParams = request.CreateParameters(image);
-            var result = await JointAnalysisStarter.Start(jointAnalysisParams);
-
-            ClearTempForProcessedImage(image);
+            var result = await JointAnalysisStarter.Start(jointAnalysisParams, HttpContext.RequestAborted);
 
             var errors = result?.CollectErrors();
-            return new JsonResult(errors is null || errors.Count == 0
+            return new JsonResult(errors is not null && errors.Count > 0
                 ? new { Result = result, Errors = errors }
                 : result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -175,19 +194,23 @@ public class SteganalysysController : ControllerBase
         try
         {
             if (string.IsNullOrEmpty(path))
-                return GetBadRequest("Ïåðåäàí ïóñòîé ïóòü èçîáðàæåíèÿ");
+                return GetBadRequest("ÐŸÐµÑ€ÐµÐ´Ð°Ð½ Ð¿ÑƒÑÑ‚Ð¾Ð¹ Ð¿ÑƒÑ‚ÑŒ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             var image = CreateImageHandler(path);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             ChiSquareResult? result = null;
             var chiSqr = new ChiSquareAnalyser(image);
-            await Task.Run(() => result = chiSqr.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = chiSqr.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -203,22 +226,26 @@ public class SteganalysysController : ControllerBase
             var imgPath = await TryGetImage(request);
 
             if (string.IsNullOrEmpty(imgPath))
-                return GetBadRequest("Íå óäàëîñü çàãðóçèòü óêàçàííîå èçîáðàæåíèå");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ Ð·Ð°Ð³Ñ€ÑƒÐ·Ð¸Ñ‚ÑŒ ÑƒÐºÐ°Ð·Ð°Ð½Ð½Ð¾Ðµ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ðµ");
 
             var image = CreateImageHandler(imgPath);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             ChiSquareResult? result = null;
             var csaParams = request.CreateParameters(image);
             var csa = new ChiSquareAnalyser(csaParams);
-            await Task.Run(() => result = csa.Analyse());
+            await AnalysisExecution.RunAsync(() => result = csa.Analyse(), HttpContext.RequestAborted);
 
-            ClearTempForProcessedImage(image);
-
-            return new JsonResult(result?.HasErrors is null or true 
+            return new JsonResult(result?.HasErrors is null or true
                 ? new { Result = result, Errors = result?.GetErrors() }
                 : result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -232,19 +259,23 @@ public class SteganalysysController : ControllerBase
         try
         {
             if (string.IsNullOrEmpty(path))
-                return GetBadRequest("Ïåðåäàí ïóñòîé ïóòü èçîáðàæåíèÿ");
+                return GetBadRequest("ÐŸÐµÑ€ÐµÐ´Ð°Ð½ Ð¿ÑƒÑÑ‚Ð¾Ð¹ Ð¿ÑƒÑ‚ÑŒ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             var image = CreateImageHandler(path);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             RsResult? result = null;
             var rs = new RsAnalyser(image);
-            await Task.Run(() => result = rs.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = rs.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -260,22 +291,26 @@ public class SteganalysysController : ControllerBase
             var imgPath = await TryGetImage(request);
 
             if (string.IsNullOrEmpty(imgPath))
-                return GetBadRequest("Íå óäàëîñü çàãðóçèòü óêàçàííîå èçîáðàæåíèå");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ Ð·Ð°Ð³Ñ€ÑƒÐ·Ð¸Ñ‚ÑŒ ÑƒÐºÐ°Ð·Ð°Ð½Ð½Ð¾Ðµ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ðµ");
 
             var image = CreateImageHandler(imgPath);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             RsResult? result = null;
             var rsParams = request.CreateParameters(image);
             var rs = new RsAnalyser(rsParams);
-            await Task.Run(() => result = rs.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = rs.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result?.HasErrors is null or true
                 ? new { Result = result, Errors = result?.GetErrors() }
                 : result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -289,19 +324,23 @@ public class SteganalysysController : ControllerBase
         try
         {
             if (string.IsNullOrEmpty(path))
-                return GetBadRequest("Ïåðåäàí ïóñòîé ïóòü èçîáðàæåíèÿ");
+                return GetBadRequest("ÐŸÐµÑ€ÐµÐ´Ð°Ð½ Ð¿ÑƒÑÑ‚Ð¾Ð¹ Ð¿ÑƒÑ‚ÑŒ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             var image = CreateImageHandler(path);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             SpaResult? result = null;
             var spa = new SpaAnalyser(image);
-            await Task.Run(() => result = spa.Analyse());
 
-            ClearTempForProcessedImage(image);
-
+            await AnalysisExecution.RunAsync(() => result = spa.Analyse(), HttpContext.RequestAborted);
             return new JsonResult(result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -317,22 +356,26 @@ public class SteganalysysController : ControllerBase
             var imgPath = await TryGetImage(request);
 
             if (string.IsNullOrEmpty(imgPath))
-                return GetBadRequest("Íå óäàëîñü çàãðóçèòü óêàçàííîå èçîáðàæåíèå");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ Ð·Ð°Ð³Ñ€ÑƒÐ·Ð¸Ñ‚ÑŒ ÑƒÐºÐ°Ð·Ð°Ð½Ð½Ð¾Ðµ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ðµ");
 
             var image = CreateImageHandler(imgPath);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             SpaResult? result = null;
             var spaParams = request.CreateParameters(image);
             var spa = new SpaAnalyser(spaParams);
-            await Task.Run(() => result = spa.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = spa.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result?.HasErrors is null or true
                 ? new { Result = result, Errors = result?.GetErrors() }
                 : result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -346,19 +389,23 @@ public class SteganalysysController : ControllerBase
         try
         {
             if (string.IsNullOrEmpty(path))
-                return GetBadRequest("Ïåðåäàí ïóñòîé ïóòü èçîáðàæåíèÿ");
+                return GetBadRequest("ÐŸÐµÑ€ÐµÐ´Ð°Ð½ Ð¿ÑƒÑÑ‚Ð¾Ð¹ Ð¿ÑƒÑ‚ÑŒ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             var image = CreateImageHandler(path);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             FanResult? result = null;
             var fan = new FanAnalyser(image);
-            await Task.Run(() => result = fan.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = fan.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -374,22 +421,26 @@ public class SteganalysysController : ControllerBase
             var imgPath = await TryGetImage(request);
 
             if (string.IsNullOrEmpty(imgPath))
-                return GetBadRequest("Íå óäàëîñü çàãðóçèòü óêàçàííîå èçîáðàæåíèå");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ Ð·Ð°Ð³Ñ€ÑƒÐ·Ð¸Ñ‚ÑŒ ÑƒÐºÐ°Ð·Ð°Ð½Ð½Ð¾Ðµ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ðµ");
 
             var image = CreateImageHandler(imgPath);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             FanResult? result = null;
             var fanParams = request.CreateParameters(image);
             var fan = new FanAnalyser(fanParams);
-            await Task.Run(() => result = fan.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = fan.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result?.HasErrors is null or true
                 ? new { Result = result, Errors = result?.GetErrors() }
                 : result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -403,19 +454,23 @@ public class SteganalysysController : ControllerBase
         try
         {
             if (string.IsNullOrEmpty(path))
-                return GetBadRequest("Ïåðåäàí ïóñòîé ïóòü èçîáðàæåíèÿ");
+                return GetBadRequest("ÐŸÐµÑ€ÐµÐ´Ð°Ð½ Ð¿ÑƒÑÑ‚Ð¾Ð¹ Ð¿ÑƒÑ‚ÑŒ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             var image = CreateImageHandler(path);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             KzhaResult? result = null;
             var kzha = new KzhaAnalyser(image);
-            await Task.Run(() => result = kzha.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = kzha.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -431,22 +486,26 @@ public class SteganalysysController : ControllerBase
             var imgPath = await TryGetImage(request);
 
             if (string.IsNullOrEmpty(imgPath))
-                return GetBadRequest("Íå óäàëîñü çàãðóçèòü óêàçàííîå èçîáðàæåíèå");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ Ð·Ð°Ð³Ñ€ÑƒÐ·Ð¸Ñ‚ÑŒ ÑƒÐºÐ°Ð·Ð°Ð½Ð½Ð¾Ðµ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ðµ");
 
             var image = CreateImageHandler(imgPath);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             KzhaResult? result = null;
             var kzhaParams = request.CreateParameters(image);
             var kzha = new KzhaAnalyser(kzhaParams);
-            await Task.Run(() => result = kzha.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = kzha.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result?.HasErrors is null or true
                 ? new { Result = result, Errors = result?.GetErrors() }
                 : result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -460,19 +519,23 @@ public class SteganalysysController : ControllerBase
         try
         {
             if (string.IsNullOrEmpty(path))
-                return GetBadRequest("Ïåðåäàí ïóñòîé ïóòü èçîáðàæåíèÿ");
+                return GetBadRequest("ÐŸÐµÑ€ÐµÐ´Ð°Ð½ Ð¿ÑƒÑÑ‚Ð¾Ð¹ Ð¿ÑƒÑ‚ÑŒ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             var image = CreateImageHandler(path);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             ZcaResult? result = null;
             var zca = new ZcaAnalyser(image);
-            await Task.Run(() => result = zca.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = zca.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -488,22 +551,26 @@ public class SteganalysysController : ControllerBase
             var imgPath = await TryGetImage(request);
 
             if (string.IsNullOrEmpty(imgPath))
-                return GetBadRequest("Íå óäàëîñü çàãðóçèòü óêàçàííîå èçîáðàæåíèå");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ Ð·Ð°Ð³Ñ€ÑƒÐ·Ð¸Ñ‚ÑŒ ÑƒÐºÐ°Ð·Ð°Ð½Ð½Ð¾Ðµ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ðµ");
 
             var image = CreateImageHandler(imgPath);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             ZcaResult? result = null;
             var zcaParams = request.CreateParameters(image);
             var zca = new ZcaAnalyser(zcaParams);
-            await Task.Run(() => result = zca.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = zca.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result?.HasErrors is null or true
                 ? new { Result = result, Errors = result?.GetErrors() }
                 : result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -517,20 +584,24 @@ public class SteganalysysController : ControllerBase
         try
         {
             if (string.IsNullOrEmpty(path))
-                return GetBadRequest("Ïåðåäàí ïóñòîé ïóòü èçîáðàæåíèÿ");
+                return GetBadRequest("ÐŸÐµÑ€ÐµÐ´Ð°Ð½ Ð¿ÑƒÑÑ‚Ð¾Ð¹ Ð¿ÑƒÑ‚ÑŒ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             var image = CreateImageHandler(path);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             StatmResult? result = null;
             var statm = new StatmAnalyser(image);
             statm.Params.EntropyMethods = EntropyMethods.All;
-            await Task.Run(() => result = statm.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = statm.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -546,22 +617,26 @@ public class SteganalysysController : ControllerBase
             var imgPath = await TryGetImage(request);
 
             if (string.IsNullOrEmpty(imgPath))
-                return GetBadRequest("Íå óäàëîñü çàãðóçèòü óêàçàííîå èçîáðàæåíèå");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ Ð·Ð°Ð³Ñ€ÑƒÐ·Ð¸Ñ‚ÑŒ ÑƒÐºÐ°Ð·Ð°Ð½Ð½Ð¾Ðµ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ðµ");
 
             var image = CreateImageHandler(imgPath);
+            using var imageLifetime = image is null ? null : new AnalysisImageLifetime(image);
+
             if (image is null)
-                return GetBadRequest("Íå óäàëîñü ñîçäàòü îáðàáîò÷èê èçîáðàæåíèÿ");
+                return GetBadRequest("ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐ¾Ð·Ð´Ð°Ñ‚ÑŒ Ð¾Ð±Ñ€Ð°Ð±Ð¾Ñ‚Ñ‡Ð¸Ðº Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ");
 
             StatmResult? result = null;
             var statmParams = request.CreateParameters(image);
             var statm = new StatmAnalyser(statmParams);
-            await Task.Run(() => result = statm.Analyse());
-
-            ClearTempForProcessedImage(image);
+            await AnalysisExecution.RunAsync(() => result = statm.Analyse(), HttpContext.RequestAborted);
 
             return new JsonResult(result?.HasErrors is null or true
                 ? new { Result = result, Errors = result?.GetErrors() }
                 : result);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -589,19 +664,25 @@ public class SteganalysysController : ControllerBase
         {
             if (Tools.IsWebPath(baseRequest.ImageUrl))
             {
-                string filename = Path.GetFileName(baseRequest.ImageUrl);
+                string filename = Path.GetFileName(new Uri(baseRequest.ImageUrl).AbsolutePath);
                 string tempFilename = Path.GetFileNameWithoutExtension(Path.GetRandomFileName()) + Path.GetExtension(filename);
                 string tempPath = Path.Combine(Tools.GetOrCreateTempDirPath(), tempFilename);
 
                 try
                 {
                     using var client = new HttpClient();
-                    using var stream = await client.GetStreamAsync(baseRequest.ImageUrl);
-                    using var fs = new FileStream(tempPath, FileMode.OpenOrCreate);
-                    await stream.CopyToAsync(fs);
+                    using var stream = await client.GetStreamAsync(baseRequest.ImageUrl, HttpContext.RequestAborted);
+                    using var fs = new FileStream(tempPath, FileMode.Create);
+                    await stream.CopyToAsync(fs, HttpContext.RequestAborted);
+                }
+                catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+                {
+                    Tools.TryDeleteTempFile(tempPath);
+                    throw;
                 }
                 catch (Exception ex)
                 {
+                    Tools.TryDeleteTempFile(tempPath);
                     ApiLogger.LogError($"Error while loading image by url '{baseRequest.ImageUrl}': {ex.Message}");
                     return null;
                 }
@@ -613,7 +694,11 @@ public class SteganalysysController : ControllerBase
             {
                 try
                 {
-                    var tempPath = Tools.CopyFileToTemp(baseRequest.ImageUrl);
+                    string localPath = Uri.TryCreate(baseRequest.ImageUrl, UriKind.Absolute, out var uri) && uri.IsFile
+                        ? uri.LocalPath 
+                        : baseRequest.ImageUrl;
+                    var tempPath = Tools.CopyFileToTemp(localPath);
+
                     if (!string.IsNullOrEmpty(tempPath))
                     {
                         TempManager.Instance.RememberTempImage(baseRequest.ImageUrl, tempPath);
@@ -643,10 +728,14 @@ public class SteganalysysController : ControllerBase
             try
             {
                 if (!Tools.TrySaveImageFromBytes(data, tempPath))
+                {
+                    Tools.TryDeleteTempFile(tempPath);
                     return null;
+                }
             }
             catch (Exception ex)
             {
+                Tools.TryDeleteTempFile(tempPath);
                 ApiLogger.LogError($"Error while loading base64 encoded image: {ex.Message}");
                 return null;
             }
@@ -669,17 +758,29 @@ public class SteganalysysController : ControllerBase
         }
         catch (Exception ex)
         {
+            TempManager.Instance.DeleteTempImage(imgPath, ApiLogger.Instance);
             ApiLogger.LogError($"Error while creating image handler for '{imgPath}': {ex.Message}");
         }
 
         return null;
     }
 
+    private sealed class AnalysisImageLifetime : IDisposable
+    {
+        private readonly ImageHandler _image;
+
+        public AnalysisImageLifetime(ImageHandler image)
+        {
+            _image = image;
+        }
+
+        public void Dispose() => ClearTempForProcessedImage(_image);
+    }
+
     private static void ClearTempForProcessedImage(ImageHandler image)
     {
         image.CloseHandler();
         TempManager.Instance.ForgetHandler(image);
-        TempManager.Instance.DeleteTempImages(onlyWithoutHandlers: true, writeToLog: false, logger: ApiLogger.Instance);
-        TempManager.Instance.DeleteTempFiles(writeToLog: false, logger: ApiLogger.Instance);
+        TempManager.Instance.DeleteTempImage(image.ImgPath, ApiLogger.Instance);
     }
 }

@@ -14,87 +14,62 @@ namespace StegoRevealer.StegoCore.CommonLib;
 
 public static class JointAnalysisStarter
 {
-    public static async Task<JointAnalysisResult> Start(JointAnalysisMethodsParameters parameters)
+    public static Task<JointAnalysisResult> Start(JointAnalysisMethodsParameters parameters, CancellationToken cancellationToken = default)
     {
-        var results = CoreHelper.CreateValuesByAnalysisMethodDictionary<ILoggedAnalysisResult>();  // Словарь результатов
-        var methodTasks = CoreHelper.CreateValuesByAnalysisMethodDictionary<Task<ILoggedAnalysisResult>>();  // Словарь задач
+        return AnalysisExecution.RunAsync(() => StartInner(parameters), cancellationToken);
+    }
 
+    private static JointAnalysisResult StartInner(JointAnalysisMethodsParameters parameters)
+    {
         var timer = Stopwatch.StartNew();  // Запуск таймера - подсчёт времени работы непосредственно методов стегоанализа
+        var result = new JointAnalysisResult();
+        AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
 
-        // Создание задач
-        if (parameters.ChiSquareParameters is not null)  // CSA
+        if (parameters.ChiSquareParameters is not null)
+            result.ChiSquareResult = new ChiSquareAnalyser(parameters.ChiSquareParameters).Analyse();
+        AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+        if (parameters.RsParameters is not null)
+            result.RsResult = new RsAnalyser(parameters.RsParameters).Analyse();
+        AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+        if (parameters.KzhaParameters is not null)
+            result.KzhaResult = new KzhaAnalyser(parameters.KzhaParameters).Analyse();
+        AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+        if (parameters.SpaParameters is not null)
+            result.SpaResult = new SpaAnalyser(parameters.SpaParameters).Analyse();
+        AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+        if (parameters.FanParameters is not null)
+            result.FanResult = new FanAnalyser(parameters.FanParameters).Analyse();
+        AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+        if (parameters.ZcaParameters is not null)
+            result.ZcaResult = new ZcaAnalyser(parameters.ZcaParameters).Analyse();
+        AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+        if (parameters.StatmParameters is not null)
+            result.StatmResult = new StatmAnalyser(parameters.StatmParameters).Analyse();
+        AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+        if (parameters.ComplexSaMethodParameters is not null)
         {
-            var chiSqrMethodAnalyzer = new ChiSquareAnalyser(parameters.ChiSquareParameters);
-            methodTasks[AnalysisMethod.ChiSquare] = Task.Run(() => chiSqrMethodAnalyzer.Analyse() as ILoggedAnalysisResult);
-        }
-        if (parameters.RsParameters is not null)  // RS
-        {
-            var rsMethodAnalyzer = new RsAnalyser(parameters.RsParameters);
-            methodTasks[AnalysisMethod.RegularSingular] = Task.Run(() => rsMethodAnalyzer.Analyse() as ILoggedAnalysisResult);
-        }
-        if (parameters.KzhaParameters is not null)  // CKZhA
-        {
-            var kzhaMethodAnalyzer = new KzhaAnalyser(parameters.KzhaParameters);
-            methodTasks[AnalysisMethod.KochZhaoAnalysis] = Task.Run(() => kzhaMethodAnalyzer.Analyse() as ILoggedAnalysisResult);
-        }
-        if (parameters.SpaParameters is not null)  // SPA
-        {
-            var spaMethodAnalyzer = new SpaAnalyser(parameters.SpaParameters);
-            methodTasks[AnalysisMethod.Spa] = Task.Run(() => spaMethodAnalyzer.Analyse() as ILoggedAnalysisResult);
-        }
-        if (parameters.FanParameters is not null)  // FAN
-        {
-            var fanMethodAnalyzer = new FanAnalyser(parameters.FanParameters);
-            methodTasks[AnalysisMethod.Fan] = Task.Run(() => fanMethodAnalyzer.Analyse() as ILoggedAnalysisResult);
-        }
-        if (parameters.ZcaParameters is not null)  // ZCA
-        {
-            var zcaMethodAnalyzer = new ZcaAnalyser(parameters.ZcaParameters);
-            methodTasks[AnalysisMethod.Zca] = Task.Run(() => zcaMethodAnalyzer.Analyse() as ILoggedAnalysisResult);
-        }
-        if (parameters.StatmParameters is not null)  // Statm
-        {
-            var statmAnalyzer = new StatmAnalyser(parameters.StatmParameters);
-            methodTasks[AnalysisMethod.Statm] = Task.Run(() => statmAnalyzer.Analyse() as ILoggedAnalysisResult);
-        }
-        if (parameters.ComplexSaMethodParameters is not null)  // ComplexMethod
-        {
-            var complexSaMethodAnalyzer = new ComplexSaMethodAnalyser(parameters.ComplexSaMethodParameters);
-            methodTasks[AnalysisMethod.Complex] = Task.Run(() => complexSaMethodAnalyzer.Analyse() as ILoggedAnalysisResult);
+            var image = parameters.ComplexSaMethodParameters.Image;
+            var rsResult = parameters.RsParameters?.HasSameSettings(new RsParameters(image)) == true ? result.RsResult : null;
+            var statmResult = parameters.StatmParameters?.HasSameSettings(new StatmParameters(image)) == true ? result.StatmResult : null;
+            var chiSquareResult = parameters.ChiSquareParameters?.HasSameSettings(new ChiSquareParameters(image)) == true
+                ? result.ChiSquareResult : null;
+            var kzhaResult = parameters.KzhaParameters?.HasSameSettings(new KzhaParameters(image)) == true
+                ? result.KzhaResult : null;
+
+            var analyser = new ComplexSaMethodAnalyser(parameters.ComplexSaMethodParameters, rsResult, statmResult, chiSquareResult, kzhaResult);
+            result.ComplexSaMethodResults = analyser.Analyse();
         }
 
-        // Ожидание
-        foreach (var methodTask in methodTasks)
-            if (methodTask.Value is not null)
-                await methodTask.Value;
+        timer.Stop();
+        result.ElapsedTime = timer.ElapsedMilliseconds;
 
-        // Сбор результатов
-        foreach (AnalysisMethod method in Enum.GetValues(typeof(AnalysisMethod)))
-            results[method] = methodTasks[method]?.Result;
-
-        timer.Stop();  // Остановка таймера
-
-        // Приведение к известным типам результатов
-        var chiRes = results[AnalysisMethod.ChiSquare] as ChiSquareResult;
-        var rsRes = results[AnalysisMethod.RegularSingular] as RsResult;
-        var spaRes = results[AnalysisMethod.Spa] as SpaResult;
-        var fanRes = results[AnalysisMethod.Fan] as FanResult;
-        var zcaRes = results[AnalysisMethod.Zca] as ZcaResult;
-        var kzhaRes = results[AnalysisMethod.KochZhaoAnalysis] as KzhaResult;
-        var statmRes = results[AnalysisMethod.Statm] as StatmResult;
-        var complexSaRes = results[AnalysisMethod.Complex] as ComplexSaMethodResult;
-
-        return new JointAnalysisResult
-        {
-            ChiSquareResult = chiRes,
-            RsResult = rsRes,
-            SpaResult = spaRes,
-            FanResult = fanRes,
-            ZcaResult = zcaRes,
-            KzhaResult = kzhaRes,
-            StatmResult = statmRes,
-            ComplexSaMethodResults = complexSaRes,
-            ElapsedTime = timer.ElapsedMilliseconds
-        };
+        return result;
     }
 }

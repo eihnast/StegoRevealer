@@ -51,6 +51,7 @@ public class Configurator : IDisposable
 
     private const string SettingsFileName = "StegoRevealerSettings.json";
     private readonly string SettingsPath = SettingsFileName;
+    private readonly object _configFileLock = new object();
 
     public AppConfig AppConfig { get; private set; } = null!;
 
@@ -58,8 +59,7 @@ public class Configurator : IDisposable
     {
         try
         {
-            string tempDir = Tools.GetOrCreateTempDirPath();
-            SettingsPath = Path.Combine(tempDir, SettingsFileName);
+            SettingsPath = Tools.GetConfigurationFilePath(SettingsFileName);
 
             if (File.Exists(SettingsPath))
             {
@@ -118,7 +118,14 @@ public class Configurator : IDisposable
                 WriteIndented = true,
                 PropertyNamingPolicy = null
             });
-            File.WriteAllText(SettingsPath, configJson);
+
+            lock (_configFileLock)
+            {
+                string tempConfigPath = SettingsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+
+                File.WriteAllText(tempConfigPath, configJson);
+                File.Move(tempConfigPath, SettingsPath, overwrite: true);
+            }
         }
         catch (Exception ex)
         {

@@ -148,6 +148,8 @@ public partial class DecisionModel_ComplexSa
 
     #endregion
 
+    private static readonly object PredictionLock = new();
+
     private static string MLNetModelPath = Path.GetFullPath("DecisionModel_ComplexSa.mlnet");
 
     public static readonly Lazy<PredictionEngine<ModelInput, ModelOutput>> PredictEngine = new Lazy<PredictionEngine<ModelInput, ModelOutput>>(() => CreatePredictEngine(), true);
@@ -172,7 +174,9 @@ public partial class DecisionModel_ComplexSa
     /// <returns><seealso cref=" ModelOutput"/></returns>
     public static ModelOutput Predict(ModelInput input)
     {
-        var predEngine = PredictEngine.Value;
-        return predEngine.Predict(input);
+        lock (PredictionLock)
+        {
+            return PredictEngine.Value.Predict(input);
+        }
     }
 }

@@ -59,7 +59,14 @@ public static class LsbCommon
         // Стартовые линейные индексы пикселей
         int[] indexes = new int[parameters.Channels.Count];
         for (int i = 0; i < parameters.Channels.Count; i++)
-            indexes[i] = parameters.StartPixels[i];
+        {
+            indexes[i] = parameters.StartPixels[parameters.Channels[i]];
+            if (indexes[i] < 0 || indexes[i] > imagePixelsNum)
+                throw new ArgumentOutOfRangeException(nameof(parameters.StartPixels));
+        }
+
+        int available = Convert.ToInt32(indexes.Sum(start => (long)imagePixelsNum - start));  // Всего доступных цветовых байт (с учётом стартовых индексов)
+        usingColorBytesNum = usingColorBytesNum < 0 ? available : Math.Min(usingColorBytesNum, available);
 
         if (!parameters.InterlaceChannels)  // Поканально
         {
@@ -80,6 +87,9 @@ public static class LsbCommon
             {
                 for (int k = 0; k < parameters.Channels.Count && overallCount < usingColorBytesNum; k++)
                 {
+                    if (indexes[k] >= imagePixelsNum)
+                        continue;
+
                     var (line, column) = GetPixelCoordsByIndex(indexes[k], parameters).AsTuple();
                     overallCount++;
                     yield return new ScPointCoords(line, column, (int)parameters.Channels[k]);

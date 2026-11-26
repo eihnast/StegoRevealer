@@ -1,4 +1,5 @@
-﻿using Avalonia.Threading;
+﻿using System.Threading;
+using Avalonia.Threading;
 using ReactiveUI;
 using StegoRevealer.UI.Tools.MvvmTools;
 using StegoRevealer.UI.ViewModels.BaseViewModels;
@@ -17,6 +18,10 @@ public class ApiLauncherViewModel : MainWindowViewModelBaseChild
     private ApiHost? _apiHost;
 
     private readonly ConcurrentQueue<string> _pending = new();
+    private int _pendingCharsNum = 0;  // Сколько символов ещё не запушили
+    private int _droppedLinesNum = 0;  // Количество удалённых при переполнении очереди
+    private Task? _launchTask;  // Задача запуска API
+
     private readonly StringBuilder _logsSb = new();
     private readonly DispatcherTimer _flushTimer;
 
@@ -103,22 +108,44 @@ public class ApiLauncherViewModel : MainWindowViewModelBaseChild
 
     public void Push(string line)
     {
+        // Ограничиваем сообщение на всякий случай
+        if (line.Length > MaxChars)
+            line = line[^MaxChars..];
+
+        Interlocked.Add(ref _pendingCharsNum, line.Length + Environment.NewLine.Length);
         _pending.Enqueue(line);
+
+        // При слишком большой очереди удаляем старые записи
+        // (т.е. теряем старые ещё не отрисованные логи, если очередь отрисовки логов переполнена)
+        while (Volatile.Read(ref _pendingCharsNum) > MaxChars && _pending.TryDequeue(out var discarded))
+        {
+            Interlocked.Add(ref _pendingCharsNum, -(discarded.Length + Environment.NewLine.Length));
+            Interlocked.Increment(ref _droppedLinesNum);
+        }
     }
 
     private void FlushPending()
     {
-        if (_pending.IsEmpty) return;
+        if (_pending.IsEmpty)
+            return;
 
-        while (_pending.TryDequeue(out var line))
-            _logsSb.AppendLine(line);
+        int dropped = Interlocked.Exchange(ref _droppedLinesNum, 0);
+        if (dropped > 0)
+            _logsSb.AppendLine($"[WARNING] Пропущено старых строк логов в очереди вывода: {dropped}");
 
-        if (_logsSb.Length > MaxChars)
+        // Выводим пачками по 256 тыс. символов
+        int chars = 0;
+        while (chars < 256_000 && _pending.TryDequeue(out var line))
         {
-            var s = _logsSb.ToString();
-            _logsSb.Clear();
-            _logsSb.Append(s.AsSpan(s.Length - TrimToChars));
+            int length = line.Length + Environment.NewLine.Length;
+            Interlocked.Add(ref _pendingCharsNum, -length);
+            _logsSb.AppendLine(line);
+            chars += length;
         }
+
+        // Обрезка истории логов
+        if (_logsSb.Length > MaxChars)
+            _logsSb.Remove(0, _logsSb.Length - TrimToChars);
 
         Logs = _logsSb.ToString();
     }
@@ -157,16 +184,24 @@ public class ApiLauncherViewModel : MainWindowViewModelBaseChild
         _flushTimer.Start();
     }
 
+    public Task LaunchApi()
+    {
+        _launchTask = LaunchApiInner();
+        return _launchTask;
+    }
 
-    public async Task LaunchApi()
+    private async Task LaunchApiInner()
     {
         _logsSb.Clear();
         Logs = string.Empty;
-        var apiHost = await Task.Run(() => _apiHost = new ApiHost(Push));
+        _pending.Clear();
+        _pendingCharsNum = 0;
+        _droppedLinesNum = 0;
 
         try
         {
-            _apiHost?.Start();
+            _apiHost = await Task.Run(() => new ApiHost(Push));
+            await _apiHost.StartAsync();
             IsApiLaunched = true;
         }
         catch (Exception ex)
@@ -174,7 +209,8 @@ public class ApiLauncherViewModel : MainWindowViewModelBaseChild
             Push($"[ERROR] Не удалось запустить API: {ex.Message}");
             try
             {
-                await StopApi();
+                if (_apiHost is not null)
+                    await _apiHost.Stop();
             }
             catch { }
 
@@ -185,8 +221,13 @@ public class ApiLauncherViewModel : MainWindowViewModelBaseChild
 
     public async Task StopApi()
     {
+        if (_launchTask is not null)
+            await _launchTask;
+
         if (_apiHost is not null)
             await _apiHost.Stop();
+
+        _apiHost = null;
         IsApiLaunched = false;
     }
 }

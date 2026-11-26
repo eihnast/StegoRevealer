@@ -1,6 +1,5 @@
 ﻿using ReactiveUI;
 using StegoRevealer.StegoCore.AnalysisMethods.ZhilkinCompressionAnalysis;
-using StegoRevealer.StegoCore.CommonLib;
 using StegoRevealer.StegoCore.ImageHandlerLib;
 using StegoRevealer.UI.Lib.Interfaces;
 using StegoRevealer.UI.Lib.MethodsHelper;
@@ -17,6 +16,8 @@ public class ZcaMethodParametersViewModel : ParametersWindowViewModelBaseChild, 
     [Experimental]
     public ZcaMethodParametersViewModel() : base() { }
 
+    private ZcaParamsDto _parameters = new ZcaParamsDto();
+
     public void SetParameters(object parameters)
     {
         var zcaParameters = parameters as ZcaParameters;
@@ -25,14 +26,14 @@ public class ZcaMethodParametersViewModel : ParametersWindowViewModelBaseChild, 
 
         ZcaParamsDto zcaParamsDto = new ZcaParamsDto(zcaParameters);
 
-        RatioThresholdValue = zcaParamsDto.RatioThreshold;
+        _parameters = zcaParamsDto;
+        UseAutomaticBlockSize = zcaParamsDto.UseAutomaticBlockSize;
+
+        CompressionDifferenceThresholdValue = zcaParamsDto.CompressionDifferenceThreshold;
 
         ChannelRedChecked = zcaParamsDto.Channels.Contains(ImgChannel.Red);
         ChannelGreenChecked = zcaParamsDto.Channels.Contains(ImgChannel.Green);
         ChannelBlueChecked = zcaParamsDto.Channels.Contains(ImgChannel.Blue);
-
-        TraverseHorizontal = zcaParamsDto.TraverseType is TraverseType.Horizontal;
-        TraverseVertical = zcaParamsDto.TraverseType is TraverseType.Vertical;
 
         BlockWidthValue = zcaParamsDto.BlockWidth;
         BlockHeightValue = zcaParamsDto.BlockHeight;
@@ -41,14 +42,21 @@ public class ZcaMethodParametersViewModel : ParametersWindowViewModelBaseChild, 
         CompressingAlgorithmBZip2 = zcaParamsDto.CompressingAlgorithm is CompressingAlgorithm.BZIP2;
         CompressingAlgorithmGZip = zcaParamsDto.CompressingAlgorithm is CompressingAlgorithm.GZIP;
 
-        UseOverallCompression = zcaParamsDto.UseOverallCompression;
+        CombineChannels = zcaParamsDto.CombineChannels;
     }
 
     public object CollectParameters()
     {
-        ZcaParamsDto result = new ZcaParamsDto();
+        ZcaParamsDto result = new ZcaParamsDto
+        {
+            UseAutomaticBlockSize = UseAutomaticBlockSize,
+            AutomaticTargetBlockCount = _parameters.AutomaticTargetBlockCount,
+            MinimumAutomaticBlockSize = _parameters.MinimumAutomaticBlockSize,
+            MaximumAutomaticBlockSize = _parameters.MaximumAutomaticBlockSize,
+            RandomSeed = _parameters.RandomSeed
+        };
 
-        result.RatioThreshold = RatioThresholdValue;
+        result.CompressionDifferenceThreshold = CompressionDifferenceThresholdValue;
 
         result.Channels = new();
         if (ChannelRedChecked)
@@ -58,14 +66,10 @@ public class ZcaMethodParametersViewModel : ParametersWindowViewModelBaseChild, 
         if (ChannelBlueChecked)
             result.Channels.Add(ImgChannel.Blue);
 
-        result.TraverseType = TraverseType.Horizontal;
-        if (!TraverseHorizontal && TraverseVertical)
-            result.TraverseType = TraverseType.Vertical;
-
         result.BlockWidth = BlockWidthValue;
         result.BlockHeight = BlockHeightValue;
 
-        result.UseOverallCompression = UseOverallCompression;
+        result.CombineChannels = CombineChannels;
 
         result.CompressingAlgorithm = CompressingAlgorithm.ZIP;
         if (!CompressingAlgorithmZip && !CompressingAlgorithmGZip && CompressingAlgorithmBZip2)
@@ -100,39 +104,38 @@ public class ZcaMethodParametersViewModel : ParametersWindowViewModelBaseChild, 
         set => this.RaiseAndSetIfChanged(ref _channelBlueChecked, value);
     }
 
-    private bool _traverseHorizontal = true;
-    public bool TraverseHorizontal
+    private bool _useAutomaticBlockSize = false;
+    public bool UseAutomaticBlockSize
     {
-        get => _traverseHorizontal;
-        set => this.RaiseAndSetIfChanged(ref _traverseHorizontal, value);
+        get => _useAutomaticBlockSize;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _useAutomaticBlockSize, value);
+            this.RaisePropertyChanged(nameof(IsManualBlockSize));
+        }
     }
 
-    private bool _traverseVertical = false;
-    public bool TraverseVertical
-    {
-        get => _traverseVertical;
-        set => this.RaiseAndSetIfChanged(ref _traverseVertical, value);
-    }
+    public bool IsManualBlockSize => !UseAutomaticBlockSize;
 
-    private int _blockWidthValue = 1;
+    private int _blockWidthValue = 16;
     public int BlockWidthValue
     {
         get => _blockWidthValue;
         set => this.RaiseAndSetIfChanged(ref _blockWidthValue, value);
     }
 
-    private int _blockHeightValue = 1;
+    private int _blockHeightValue = 16;
     public int BlockHeightValue
     {
         get => _blockHeightValue;
         set => this.RaiseAndSetIfChanged(ref _blockHeightValue, value);
     }
 
-    private double _ratioThresholdValue = 0.08;
-    public double RatioThresholdValue
+    private double _compressionDifferenceThresholdValue = 0.008;
+    public double CompressionDifferenceThresholdValue
     {
-        get => _ratioThresholdValue;
-        set => this.RaiseAndSetIfChanged(ref _ratioThresholdValue, value);
+        get => _compressionDifferenceThresholdValue;
+        set => this.RaiseAndSetIfChanged(ref _compressionDifferenceThresholdValue, value);
     }
 
     private bool _compressingAlgorithmZip = true;
@@ -156,10 +159,10 @@ public class ZcaMethodParametersViewModel : ParametersWindowViewModelBaseChild, 
         set => this.RaiseAndSetIfChanged(ref _compressingAlgorithmGZip, value);
     }
 
-    private bool _useOverallCompression = true;
-    public bool UseOverallCompression
+    private bool _combineChannels = true;
+    public bool CombineChannels
     {
-        get => _useOverallCompression;
-        set => this.RaiseAndSetIfChanged(ref _useOverallCompression, value);
+        get => _combineChannels;
+        set => this.RaiseAndSetIfChanged(ref _combineChannels, value);
     }
 }

@@ -29,19 +29,20 @@ public class EntropyCalculator
         var imar = _params.Image.ImgArray;
         var gimar = PixelsTools.ToGrayscale(imar, _params.EntropyCalcUseAveragedGrayscale);
 
-        int[][] localHistos = new int[Environment.ProcessorCount][];
-        for (int i = 0; i < localHistos.Length; i++)
-            localHistos[i] = new int[256];
-
-        // Распараллеленный проход по строкам
-        Parallel.For(0, imar.Height, y =>
+        var localHistos = AnalysisParallel.ExecuteInParts(imar.Height, (start, end) =>
         {
-            int[] local = localHistos[Thread.GetCurrentProcessorId() % localHistos.Length];
-            for (int x = 0; x < imar.Width; x++)
+            var local = new int[256];
+
+            for (int y = start; y < end; y++)
             {
-                byte gray = gimar[y, x];
-                Interlocked.Increment(ref local[gray]); // потокобезопасный инкремент
+                if (y % 32 == 0)
+                    AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+                for (int x = 0; x < imar.Width; x++)
+                    local[gimar[y, x]]++;
             }
+
+            return local;
         });
 
         // Слияние локальных гистограмм
@@ -59,6 +60,12 @@ public class EntropyCalculator
     // Метрика Цаллиса
     public double CalcTsallisEntropy()
     {
+        double alpha = _params.EntropyCalcSensitivity;
+        if (!double.IsFinite(alpha) || alpha <= 0)
+            throw new ArgumentOutOfRangeException(nameof(_params.EntropyCalcSensitivity));
+        if (alpha == 1)
+            return CalcShennonEntropy() * Math.Log(2);
+
         double entropy = 0.0;
         double sum = 0.0;
         for (int i = 0; i < 256; i++)
@@ -93,9 +100,7 @@ public class EntropyCalculator
         for (int i = 0; i < _pValues.Length; i++)
         {
             if (_pValues[i] > 0)
-            {
                 entropy -= _pValues[i] * Math.Log2(_pValues[i]);
-            }
         }
 
         return entropy;
@@ -105,6 +110,10 @@ public class EntropyCalculator
     public double CalcRenyiEntropy(double? alpha = null)
     {
         alpha ??= _params.EntropyCalcSensitivity;
+        if (!double.IsFinite(alpha.Value) || alpha.Value <= 0)
+            throw new ArgumentOutOfRangeException(nameof(alpha));
+        if (alpha.Value == 1)
+            return CalcShennonEntropy();
 
         double entropy = 0.0;
         double sum = 0.0;
@@ -121,6 +130,12 @@ public class EntropyCalculator
     // Энтропия Хаварда-Чарвата
     public double CalcHavardEntropy()
     {
+        double alpha = _params.EntropyCalcSensitivity;
+        if (!double.IsFinite(alpha) || alpha <= 0)
+            throw new ArgumentOutOfRangeException(nameof(_params.EntropyCalcSensitivity));
+        if (alpha == 1)
+            return CalcShennonEntropy();
+
         double entropy = 0.0;
         double sum = 0.0;
         for (int i = 0; i < _pValues.Length; i++)

@@ -27,6 +27,14 @@
 
 			<StackPanel Grid.Column="0" Grid.Row="1" Margin="0 0 5 0"
 						HorizontalAlignment="Center">
+                <Label Content="{Binding L[Params.Kzha.SearchMethod]}"
+                       FontSize="12" Foreground="#FFE0E0E0" Padding="0" Margin="0 0 0 5"/>
+                <ComboBox SelectedIndex="{Binding SearchMethodIndex}" MinWidth="260">
+                    <ComboBoxItem Content="{Binding L[Params.Kzha.SearchHybrid]}"/>
+                    <ComboBoxItem Content="{Binding L[Params.Kzha.SearchArticle]}"/>
+                    <ComboBoxItem Content="{Binding L[Params.Kzha.SearchCustom]}"/>
+                </ComboBox>
+
 				<CheckBox Name="IsTryToExtractChecked" Content="{Binding L[Params.Kzha.AutoExtract]}"
 						  IsChecked="{Binding Path=TryToExtract}"
                           Background="{x:Null}" BorderBrush="#FFE0E0E0"
@@ -40,7 +48,7 @@
 						   Padding="0" HorizontalContentAlignment="Left"
                            Background="{x:Null}" BorderBrush="{x:Null}"
 						   VerticalAlignment="Center"/>
-					<TextBox Name="CutCoefficient"
+					<TextBox Name="CutCoefficient" IsEnabled="{Binding IsCutCoefficientEnabled}"
 							 Text="{Binding Path=CutCoefficientValue}"
 							 FontSize="12"
 							 MinWidth="80" MinHeight="25" MaxHeight="25"

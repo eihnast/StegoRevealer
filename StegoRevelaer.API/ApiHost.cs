@@ -1,4 +1,4 @@
-﻿using StegoRevealer.Common;
+﻿using System.Text.Json.Serialization;
 using StegoRevelaer.API.Services;
 
 namespace StegoRevelaer.API;
@@ -6,6 +6,7 @@ namespace StegoRevelaer.API;
 public class ApiHost
 {
     private CancellationTokenSource? _apiCts;
+    private Task? _shutdownWaitTask;
 
     private Action<string>? LogsPush;
 
@@ -22,7 +23,6 @@ public class ApiHost
             // builder.Logging.ClearProviders();
             builder.Logging.AddProvider(new SrLoggerProvider(LogsPush));
         }
-        ApiLogger.DefaultLogger = builder.Logging.Services.BuildServiceProvider().GetService<ILoggerFactory>()?.CreateLogger("ApiHost");
 
         if (config.EnableHttps)
             builder.WebHost.UseUrls(config.HttpAddress, config.HttpsAddress);
@@ -31,13 +31,18 @@ public class ApiHost
 
         builder.Services
             .AddControllers()
+            .AddJsonOptions(options => options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)
             .AddApplicationPart(typeof(ApiHost).Assembly)
             .AddControllersAsServices();
+
+        builder.Services.AddSingleton<AnalysisRequestGate>();
         builder.Services.AddOpenApi();
 
         ApiLogger.LogInfo("Starting StegoRevelaer API...");
 
         var app = builder.Build();
+
+        ApiLogger.DefaultLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ApiHost");
         ApiLogger.LogInfo("Building StegoRevelaer API Host...");
 
         RegisterClosingOperations(app.Lifetime);
@@ -60,15 +65,18 @@ public class ApiHost
 
     private WebApplication? App;
 
-    public CancellationTokenSource Start()
+    public CancellationTokenSource Start() => StartAsync().GetAwaiter().GetResult();
+
+    public async Task<CancellationTokenSource> StartAsync()
     {
+        if (App is null)
+            throw new InvalidOperationException("API application is not initialized");
+
         _apiCts = new CancellationTokenSource();
+        await App.StartAsync(_apiCts.Token).ConfigureAwait(false);
+        _shutdownWaitTask = App.WaitForShutdownAsync(_apiCts.Token);  // При завершении через _apiCts?.Cancel() завершит работу хоста
 
-        ApiLogger.LogInfo($"StegoRevelaer API started at {DateTime.Now}.");
-        if (App is not null)
-            App.RunAsync(_apiCts.Token);
-
-        ApiLogger.LogInfo($"StegoRevelaer API started on {string.Join("; ", App?.Urls ?? [])}.");
+        ApiLogger.LogInfo($"StegoRevelaer API started on {string.Join("; ", App.Urls)}");
 
         return _apiCts;
     }
@@ -76,17 +84,37 @@ public class ApiHost
     public void StartSync()
     {
         ApiLogger.LogInfo($"StegoRevelaer API started at {DateTime.Now}.");
-        if (App is not null)
-            App.Run();
+        App?.Run();
     }
 
     public async Task Stop()
     {
-        _apiCts?.Cancel();
-        ApiLogger.LogInfo($"StegoRevelaer API stopped at {DateTime.Now}.");
-        ExecuteClosingOperations();
-        if (App is not null)
-            await App.StopAsync();
+        try
+        {
+            if (App is not null)
+            {
+                if (_shutdownWaitTask is not null)
+                {
+                    _apiCts?.Cancel();
+                    await _shutdownWaitTask.ConfigureAwait(false);
+                    _shutdownWaitTask = null;
+                    // StopAsync выполнится WaitForShutdownAsync-ом
+                }
+                else
+                {
+                    await App.StopAsync().ConfigureAwait(false);
+                }
+
+                await App.DisposeAsync().ConfigureAwait(false);
+                App = null;
+            }
+        }
+        finally
+        {
+            _apiCts?.Dispose();
+            _apiCts = null;
+            ExecuteClosingOperations();
+        }
     }
 
     private void ExecuteClosingOperations()
@@ -95,9 +123,6 @@ public class ApiHost
         {
             ApiLogger.LogInfo("StegoRevelaer API is stopping...");
             ApiConfigurator.SaveConfig();
-            TempManager.Instance.DeleteImageHandlers(logger: ApiLogger.Instance);
-            TempManager.Instance.DeleteTempImages(logger: ApiLogger.Instance);
-            TempManager.Instance.DeleteTempFiles(logger: ApiLogger.Instance);
             ApiLogger.LogInfo("StegoRevelaer API stopped successfully.");
 
             ClosingOperationsExecuted = true;
@@ -106,9 +131,6 @@ public class ApiHost
 
     private void RegisterClosingOperations(IHostApplicationLifetime lifetime)
     {
-        lifetime.ApplicationStopping.Register(ExecuteClosingOperations);
-        AppDomain.CurrentDomain.ProcessExit += (s, e) => ExecuteClosingOperations();
-        AppDomain.CurrentDomain.UnhandledException += (s, e) => ExecuteClosingOperations();
-        TaskScheduler.UnobservedTaskException += (s, e) => ExecuteClosingOperations();
+        lifetime.ApplicationStopped.Register(ExecuteClosingOperations);
     }
 }

@@ -1,4 +1,4 @@
-﻿using Accord.Statistics.Testing;
+﻿using StegoRevealer.StegoCore.CommonLib;
 using Accord.Math;
 
 namespace StegoRevealer.StegoCore.ScMath;
@@ -14,16 +14,18 @@ public static class MathMethods
     /// <param name="expected">Ожидаемые значения</param>
     /// <param name="observed">Наблюдаемые значения</param>
     /// <param name="degreesOfFreedom">Количество степеней свободы</param>
-    public static (double statistic, double pValue) ChiSqr(List<double> expected, List<double> observed, int? degreesOfFreedom = null)
+    /// <param name="normalizeExpectedFrequencies">Согласовать суммы ожидаемых и наблюдаемых частот, не изменяя переданные списки</param>
+    public static (double statistic, double pValue) ChiSqr(
+        List<double> expected, 
+        List<double> observed,
+        int? degreesOfFreedom = null, 
+        bool normalizeExpectedFrequencies = false)
     {
-        if (expected.Count < 2)
-            degreesOfFreedom = 1;
-        else if (degreesOfFreedom is null || degreesOfFreedom == 0)
-            degreesOfFreedom = expected.Count - 1;
-
-        // var chisqr = new ChiSquareTest(expected, observed, degreesOfFreedom.Value);  // Accord version
-        var chisqr = ChiSquareApache.ChiSquareTest(expected, observed);  // Apache version
-        return (chisqr.Statistic, chisqr.PValue);
+        return ChiSquareCommon.ChiSquareTest(
+            expected, 
+            observed,
+            degreesOfFreedom is null or 0 ? null : degreesOfFreedom,
+            normalizeExpectedFrequencies);
     }
 
 
@@ -74,8 +76,8 @@ public static class MathMethods
     /// <param name="matrix">Матрица значений</param>
     public static void Dct(double[,] matrix)
     {
-        for (int i = 0; i < 8; i++)
-            for (int j = 0; j < 8; j++)
+        for (int i = 0; i < matrix.GetLength(0); i++)
+            for (int j = 0; j < matrix.GetLength(1); j++)
                 matrix[i, j] -= 128;
         CosineTransform.DCT(matrix);
     }
@@ -88,8 +90,9 @@ public static class MathMethods
     {
         double[,] matrix = (double[,])dctMatrix.Clone();
         CosineTransform.IDCT(matrix);
-        for (int i = 0; i < 8; i++)
-            for (int j = 0; j < 8; j++)
+
+        for (int i = 0; i < matrix.GetLength(0); i++)
+            for (int j = 0; j < matrix.GetLength(1); j++)
                 matrix[i, j] += 128;
         return matrix;
     }
@@ -278,7 +281,7 @@ public static class MathMethods
 
         int kernelOffset = kernel.GetLength(0) / 2;
 
-        Parallel.For(0, height, y =>
+        AnalysisParallel.For(0, height, y =>
         {
             for (int x = 0; x < width; x++)
             {
@@ -289,11 +292,12 @@ public static class MathMethods
                     for (int kernelX = 0; kernelX < kernel.GetLength(1); kernelX++)
                     {
                         int pixelY = y + kernelY - kernelOffset;
-                        int pixelX = x + kernelX - kernelOffset;
+                        int pixelX = x + kernelX - kernel.GetLength(1) / 2;
+
                         if (pixelY >= height || pixelY < 0 || pixelX >= width || pixelX < 0)
                             continue;
 
-                        val += values[y, x] * kernel[kernelY, kernelX];
+                        val += values[pixelY, pixelX] * kernel[kernelY, kernelX];
                     }
                 }
 

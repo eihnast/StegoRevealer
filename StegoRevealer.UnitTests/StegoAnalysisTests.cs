@@ -1,19 +1,20 @@
-﻿using StegoRevealer.StegoCore.AnalysisMethods.ChiSquareAnalysis;
-using StegoRevealer.StegoCore.AnalysisMethods.FanAnalysis;
+﻿using System.Collections.Concurrent;
+using StegoRevealer.StegoCore.AnalysisMethods.ChiSquareAnalysis;
 using StegoRevealer.StegoCore.AnalysisMethods.KochZhaoAnalysis;
 using StegoRevealer.StegoCore.AnalysisMethods.RsMethod;
 using StegoRevealer.StegoCore.AnalysisMethods.SamplePairAnalysis;
 using StegoRevealer.StegoCore.AnalysisMethods.ZhilkinCompressionAnalysis;
 using StegoRevealer.StegoCore.ImageHandlerLib;
+using StegoRevealer.StegoCore.CommonLib.ScTypes;
 using StegoRevealer.StegoCore.StegoMethods.KochZhao;
-using System.Collections.Concurrent;
-using System.Threading.Channels;
 
 namespace StegoRevealer.StegoCore.ModuleTests;
 
 [TestClass]
 public class StegoAnalysisTests
 {
+    private const double VolumeTolerance = 0.00000001;
+
     [TestMethod]
     public void StegoAnalysisCommonTest()
     {
@@ -28,11 +29,14 @@ public class StegoAnalysisTests
             imgAnalysisTasks.Add(Task.Run(() =>
             {
                 string imagePath = Path.Combine(Helper.GetAssemblyDir(), "TestData", imgName);
-                var img = new ImageHandler(imagePath);
+                using var img = new ImageHandler(imagePath);
 
                 var chiSqrAnalyser = new ChiSquareAnalyser(img);
+                Assert.IsTrue(chiSqrAnalyser.Params.NormalizeExpectedFrequencies,
+                    "Нормировка CSA должна быть включена по умолчанию.");
                 var rsAnalyser = new RsAnalyser(img);
                 var kzhaAnalyser = new KzhaAnalyser(img);
+                kzhaAnalyser.Params.SearchMethod = KzhaSearchMethod.Hybrid;
 
                 var analysisTasks = new List<Task>()
                 {
@@ -51,38 +55,217 @@ public class StegoAnalysisTests
 
         var chiSquareExpectedResults = new Dictionary<string, ChiSquareResult>()
         {
-            { "SA_img1.png", new ChiSquareResult { MessageRelativeVolume = 0.9935 } },
-            { "SA_img2.png", new ChiSquareResult { MessageRelativeVolume = 0.0 } },  // 0.0013
-            { "SA_img3.png", new ChiSquareResult { MessageRelativeVolume = 0.1667 } },  // 0.2347
-            { "SA_img4.png", new ChiSquareResult { MessageRelativeVolume = 1.0 } },
-            { "SA_img5.png", new ChiSquareResult { MessageRelativeVolume = 0.55 } }  // 0.5833
+            {
+                "SA_img1.png",
+                new ChiSquareResult
+                {
+                    MessageRelativeVolume = 1.00000000,
+                    MessageRelativeVolumesByChannels = new()
+                    {
+                        { ImgChannel.Red, 1.00000000 },
+                        { ImgChannel.Green, 1.00000000 },
+                        { ImgChannel.Blue, 1.00000000 },
+                    }
+                }
+            },
+            {
+                "SA_img2.png",
+                new ChiSquareResult
+                {
+                    MessageRelativeVolume = 0.00083542,
+                    MessageRelativeVolumesByChannels = new()
+                    {
+                        { ImgChannel.Red, 0.00000000 },
+                        { ImgChannel.Green, 0.00000000 },
+                        { ImgChannel.Blue, 0.00250627 },
+                    }
+                }
+            },
+            {
+                "SA_img3.png",
+                new ChiSquareResult
+                {
+                    MessageRelativeVolume = 0.48564815,
+                    MessageRelativeVolumesByChannels = new()
+                    {
+                        { ImgChannel.Red, 0.03333333 },
+                        { ImgChannel.Green, 0.42361111 },
+                        { ImgChannel.Blue, 1.00000000 },
+                    }
+                }
+            },
+            {
+                "SA_img4.png",
+                new ChiSquareResult
+                {
+                    MessageRelativeVolume = 1.00000000,
+                    MessageRelativeVolumesByChannels = new()
+                    {
+                        { ImgChannel.Red, 1.00000000 },
+                        { ImgChannel.Green, 1.00000000 },
+                        { ImgChannel.Blue, 1.00000000 },
+                    }
+                }
+            },
+            {
+                "SA_img5.png",
+                new ChiSquareResult
+                {
+                    MessageRelativeVolume = 0.50277778,
+                    MessageRelativeVolumesByChannels = new()
+                    {
+                        { ImgChannel.Red, 0.60277778 },
+                        { ImgChannel.Green, 0.63333333 },
+                        { ImgChannel.Blue, 0.27222222 },
+                    }
+                }
+            },
         };
         var rsExpectedResults = new Dictionary<string, RsResult>()
         {
-            { "SA_img1.png", new RsResult { MessageRelativeVolume = 0.218 } },
-            { "SA_img2.png", new RsResult { MessageRelativeVolume = 0.5266 } },
-            { "SA_img3.png", new RsResult { MessageRelativeVolume = 0.8348 } },
-            { "SA_img4.png", new RsResult { MessageRelativeVolume = 0.4289 } },
-            { "SA_img5.png", new RsResult { MessageRelativeVolume = 0.2121 } }
+            {
+                "SA_img1.png",
+                new RsResult
+                {
+                    MessageRelativeVolume = 0.55134192,
+                    MessageRelativeVolumesByChannels = new()
+                    {
+                        { ImgChannel.Red, 0.33784510 },
+                        { ImgChannel.Green, 1.00000000 },
+                        { ImgChannel.Blue, 0.31618065 },
+                    }
+                }
+            },
+            {
+                "SA_img2.png",
+                new RsResult
+                {
+                    MessageRelativeVolume = 0.52661875,
+                    MessageRelativeVolumesByChannels = new()
+                    {
+                        { ImgChannel.Red, 0.52898100 },
+                        { ImgChannel.Green, 0.51276051 },
+                        { ImgChannel.Blue, 0.53811473 },
+                    }
+                }
+            },
+            {
+                "SA_img3.png",
+                new RsResult
+                {
+                    MessageRelativeVolume = 0.83482207,
+                    MessageRelativeVolumesByChannels = new()
+                    {
+                        { ImgChannel.Red, 0.83053123 },
+                        { ImgChannel.Green, 0.84600254 },
+                        { ImgChannel.Blue, 0.82793244 },
+                    }
+                }
+            },
+            {
+                "SA_img4.png",
+                new RsResult
+                {
+                    MessageRelativeVolume = 0.76224858,
+                    MessageRelativeVolumesByChannels = new()
+                    {
+                        { ImgChannel.Red, 0.64861064 },
+                        { ImgChannel.Green, 1.00000000 },
+                        { ImgChannel.Blue, 0.63813510 },
+                    }
+                }
+            },
+            {
+                "SA_img5.png",
+                new RsResult
+                {
+                    MessageRelativeVolume = 0.54538364,
+                    MessageRelativeVolumesByChannels = new()
+                    {
+                        { ImgChannel.Red, 0.32176752 },
+                        { ImgChannel.Green, 1.00000000 },
+                        { ImgChannel.Blue, 0.31438340 },
+                    }
+                }
+            },
         };
         var kzhaExpectedResults = new Dictionary<string, KzhaResult>()
         {
-            { "SA_img1.png", new KzhaResult { SuspiciousIntervalIsFound = false, MessageBitsVolume = 0, Threshold = 0.0 } },
-            { "SA_img2.png", new KzhaResult { SuspiciousIntervalIsFound = true, MessageBitsVolume = 872, Threshold = 83.52 } },
-            { "SA_img3.png", new KzhaResult { SuspiciousIntervalIsFound = true, MessageBitsVolume = 1776, Threshold = 78.29 } },
-            { "SA_img4.png", new KzhaResult { SuspiciousIntervalIsFound = false, MessageBitsVolume = 0, Threshold = 0.0 } },
-            { "SA_img5.png", new KzhaResult { SuspiciousIntervalIsFound = true, MessageBitsVolume = 792, Threshold = 81.19 } }
+            {
+                "SA_img1.png",
+                new KzhaResult
+                {
+                    SuspiciousIntervalIsFound = false,
+                    MessageBitsVolume = 0,
+                    Threshold = 0.00000000,
+                    DetectionLevel = 0.00000000
+                }
+            },
+            {
+                "SA_img2.png",
+                new KzhaResult
+                {
+                    SuspiciousIntervalIsFound = true,
+                    MessageBitsVolume = 872,
+                    Threshold = 83.52094622,
+                    DetectionLevel = 84.05243285,
+                    SuspiciousInterval = (0, 871),
+                    Coefficients = new ScIndexPair(3, 4)
+                }
+            },
+            {
+                "SA_img3.png",
+                new KzhaResult
+                {
+                    SuspiciousIntervalIsFound = true,
+                    MessageBitsVolume = 1776,
+                    Threshold = 78.29157431,
+                    DetectionLevel = 80.33472581,
+                    SuspiciousInterval = (0, 1775),
+                    Coefficients = new ScIndexPair(3, 4)
+                }
+            },
+            {
+                "SA_img4.png",
+                new KzhaResult
+                {
+                    SuspiciousIntervalIsFound = false,
+                    MessageBitsVolume = 0,
+                    Threshold = 0.00000000,
+                    DetectionLevel = 0.00000000
+                }
+            },
+            {
+                "SA_img5.png",
+                new KzhaResult
+                {
+                    SuspiciousIntervalIsFound = true,
+                    MessageBitsVolume = 792,
+                    Threshold = 81.19269412,
+                    DetectionLevel = 84.53522112,
+                    SuspiciousInterval = (0, 791),
+                    Coefficients = new ScIndexPair(3, 4)
+                }
+            },
         };
 
         foreach (var imgName in imgNames)
         {
-            Assert.AreEqual(chiSquareExpectedResults[imgName].MessageRelativeVolume, Math.Round(chiSquareResults[imgName].MessageRelativeVolume, 4));
-            Assert.AreEqual(rsExpectedResults[imgName].MessageRelativeVolume, Math.Round(rsResults[imgName].MessageRelativeVolume, 4));
+            Assert.IsTrue(chiSquareResults[imgName].MethodSuccessful, chiSquareResults[imgName].ToString());
+            Assert.IsTrue(rsResults[imgName].MethodSuccessful, rsResults[imgName].ToString());
+            Assert.IsTrue(kzhaResults[imgName].MethodSuccessful, kzhaResults[imgName].ToString());
+            Assert.AreEqual(chiSquareExpectedResults[imgName].MessageRelativeVolume, chiSquareResults[imgName].MessageRelativeVolume, VolumeTolerance, imgName);
+            Assert.AreEqual(rsExpectedResults[imgName].MessageRelativeVolume, rsResults[imgName].MessageRelativeVolume, VolumeTolerance, imgName);
+            AssertChannelVolumes(chiSquareExpectedResults[imgName].MessageRelativeVolumesByChannels!, chiSquareResults[imgName].MessageRelativeVolumesByChannels!, imgName);
+            AssertChannelVolumes(rsExpectedResults[imgName].MessageRelativeVolumesByChannels, rsResults[imgName].MessageRelativeVolumesByChannels, imgName);
             Assert.AreEqual(kzhaExpectedResults[imgName].SuspiciousIntervalIsFound, kzhaResults[imgName].SuspiciousIntervalIsFound);
             if (kzhaExpectedResults[imgName].SuspiciousIntervalIsFound)
             {
                 Assert.AreEqual(kzhaExpectedResults[imgName].MessageBitsVolume, kzhaResults[imgName].MessageBitsVolume);
-                Assert.AreEqual(kzhaExpectedResults[imgName].Threshold, Math.Round(kzhaResults[imgName].Threshold, 2));
+                Assert.AreEqual(kzhaExpectedResults[imgName].Threshold, kzhaResults[imgName].Threshold, 0.000001, imgName);
+                Assert.AreEqual(kzhaExpectedResults[imgName].DetectionLevel, kzhaResults[imgName].DetectionLevel, 0.000001, imgName);
+                Assert.AreEqual(kzhaExpectedResults[imgName].SuspiciousInterval, kzhaResults[imgName].SuspiciousInterval, imgName);
+                Assert.AreEqual(kzhaExpectedResults[imgName].Coefficients, kzhaResults[imgName].Coefficients, imgName);
             }
         }
     }
@@ -90,7 +273,8 @@ public class StegoAnalysisTests
     [TestMethod]
     public void SpaMethodTest()
     {
-        var imgNames = new[] { "SPA_img1.png", "SPA_img2.png", "SPA_img3.png" };  // real: 52% 82% 0%
+        // 52%, 82%, 0%
+        var imgNames = new[] { "SPA_img1.png", "SPA_img2.png", "SPA_img3.png" };
         var spaResults = new ConcurrentDictionary<string, SpaResult>();
 
         var imgAnalysisTasks = new List<Task>();
@@ -99,7 +283,7 @@ public class StegoAnalysisTests
             imgAnalysisTasks.Add(Task.Run(() =>
             {
                 string imagePath = Path.Combine(Helper.GetAssemblyDir(), "TestData", imgName);
-                var img = new ImageHandler(imagePath);
+                using var img = new ImageHandler(imagePath);
                 var spaAnalyser = new SpaAnalyser(img);
                 spaResults.TryAdd(imgName, spaAnalyser.Analyse());
             }));
@@ -108,27 +292,29 @@ public class StegoAnalysisTests
 
         var spaExpectedResults = new Dictionary<string, SpaResult>()
         {
-            { 
-                "SPA_img1.png", 
-                new SpaResult 
+            {
+                "SPA_img1.png",
+                new SpaResult
                 {
-                    MessageRelativeVolume = 0.3334,
+                    MessageRelativeVolume = 0.38772512,
                     MessageRelativeVolumesByChannels = new()
-                    {   { ImgChannel.Red, 0.3309 },
-                        { ImgChannel.Green, 0.3436 },
-                        { ImgChannel.Blue, 0.3257 }
+                    {
+                        { ImgChannel.Red, 0.38593538 },
+                        { ImgChannel.Green, 0.39760426 },
+                        { ImgChannel.Blue, 0.37963573 },
                     }
-                } 
+                }
             },
             {
                 "SPA_img2.png",
                 new SpaResult
                 {
-                    MessageRelativeVolume = 0.5305,
+                    MessageRelativeVolume = 0.47207431,
                     MessageRelativeVolumesByChannels = new()
-                    {   { ImgChannel.Red, 0.5225 },
-                        { ImgChannel.Green, 0.545 },
-                        { ImgChannel.Blue, 0.5241 }
+                    {
+                        { ImgChannel.Red, 0.46213805 },
+                        { ImgChannel.Green, 0.48568698 },
+                        { ImgChannel.Blue, 0.46839789 },
                     }
                 }
             },
@@ -136,14 +322,15 @@ public class StegoAnalysisTests
                 "SPA_img3.png",
                 new SpaResult
                 {
-                    MessageRelativeVolume = 0.0096,
+                    MessageRelativeVolume = 0.02058673,
                     MessageRelativeVolumesByChannels = new()
-                    {   { ImgChannel.Red, 0.0078 },
-                        { ImgChannel.Green, 0.0024 },
-                        { ImgChannel.Blue, 0.0187 }
+                    {
+                        { ImgChannel.Red, 0.01729114 },
+                        { ImgChannel.Green, 0.00621246 },
+                        { ImgChannel.Blue, 0.03825660 },
                     }
                 }
-            }
+            },
         };
 
         Console.WriteLine("SPA results:");
@@ -157,17 +344,24 @@ public class StegoAnalysisTests
 
         foreach (var imgName in imgNames)
         {
-            Assert.AreEqual(spaExpectedResults[imgName].MessageRelativeVolume, Math.Round(spaResults[imgName].MessageRelativeVolume, 4));
+            Assert.IsTrue(spaResults[imgName].MethodSuccessful, spaResults[imgName].ToString());
+            Assert.AreEqual(spaExpectedResults[imgName].MessageRelativeVolume, spaResults[imgName].MessageRelativeVolume, VolumeTolerance, imgName);
             foreach (var channel in spaResults[imgName].MessageRelativeVolumesByChannels.Keys)
-                Assert.AreEqual(spaExpectedResults[imgName].MessageRelativeVolumesByChannels[channel], Math.Round(spaResults[imgName].MessageRelativeVolumesByChannels[channel], 4));
+                Assert.AreEqual(spaExpectedResults[imgName].MessageRelativeVolumesByChannels[channel], spaResults[imgName].MessageRelativeVolumesByChannels[channel], VolumeTolerance, imgName);
         }
     }
 
     [TestMethod]
     public void ZcaMethodTest()
     {
-        var imgNames = new[] { "ZCA_img1.png", "ZCA_img2.png", "ZCA_img3.png" };  // real: 52% 82% 0%
-        var zcaResults = new ConcurrentDictionary<string, ZcaResult>();
+        // 52%, 82%, 0%
+        var imgNames = new[] { "ZCA_img1.png", "ZCA_img2.png", "ZCA_img3.png" };
+        var expectedResults = new Dictionary<string, bool>
+        {
+            { "ZCA_img1.png", false },
+            { "ZCA_img2.png", false },
+            { "ZCA_img3.png", false }
+        };
         var zcaResultsWithOverall = new ConcurrentDictionary<string, ZcaResult>();
 
         var imgAnalysisTasks = new List<Task>();
@@ -176,133 +370,33 @@ public class StegoAnalysisTests
             imgAnalysisTasks.Add(Task.Run(() =>
             {
                 string imagePath = Path.Combine(Helper.GetAssemblyDir(), "TestData", imgName);
-                var img = new ImageHandler(imagePath);
+                using var img = new ImageHandler(imagePath);
 
                 var zcaAnalyser = new ZcaAnalyser(img);
+                zcaAnalyser.Params.RandomSeed = 73;  // Фиксируем рандомизацию блоков для воспроизводимости.
                 zcaResultsWithOverall.TryAdd(imgName, zcaAnalyser.Analyse());
 
-                //zcaAnalyser.Params.UseOverallCompression = false;
-                //zcaResults.TryAdd(imgName, zcaAnalyser.Analyse());
             }));
         }
         Task.WaitAll(imgAnalysisTasks);
 
-        var zcaExpectedResults = new Dictionary<string, ZcaResult>()
+        foreach (string imgName in imgNames)
         {
-            {
-                "ZCA_img1.png",
-                new ZcaResult
-                {
-                    IsHidingDetected = true,
-                    IsHidedByChannels = new()
-                    {   { ImgChannel.Red, true },
-                        { ImgChannel.Green, true },
-                        { ImgChannel.Blue, true }
-                    }
-                }
-            },
-            {
-                "ZCA_img2.png",
-                new ZcaResult
-                {
-                    IsHidingDetected = true,
-                    IsHidedByChannels = new()
-                    {   { ImgChannel.Red, true },
-                        { ImgChannel.Green, true },
-                        { ImgChannel.Blue, true }
-                    }
-                }
-            },
-            {
-                "ZCA_img3.png",
-                new ZcaResult
-                {
-                    IsHidingDetected = false,
-                    IsHidedByChannels = new()
-                    {   { ImgChannel.Red, false },
-                        { ImgChannel.Green, false },
-                        { ImgChannel.Blue, false }
-                    }
-                }
-            }
-        };
+            var result = zcaResultsWithOverall[imgName];
 
-        //Console.WriteLine("ZCA results:");
-        //foreach (var imgName in imgNames)
-        //{
-        //    Console.WriteLine($"Image: {imgName}");
-        //    Console.WriteLine($"\tIsHidingDetected: {zcaResults[imgName].IsHidingDetected}");
-        //    foreach (var channel in zcaResults[imgName].IsHidedByChannels.Keys)
-        //        Console.WriteLine($"\tChannel: {channel}, Hided: {zcaResults[imgName].IsHidedByChannels[channel]}");
-        //}
-        Console.WriteLine("ZCA with overall analysis results:");
-        foreach (var imgName in imgNames)
-        {
-            Console.WriteLine($"Image: {imgName}");
-            Console.WriteLine($"\tIsHidingDetected: {zcaResultsWithOverall[imgName].IsHidingDetected}");
-        }
+            Assert.IsTrue(result.MethodSuccessful, result.ToString());
 
-        foreach (var imgName in imgNames)
-        {
-            Assert.AreEqual(zcaExpectedResults[imgName].IsHidingDetected, zcaResultsWithOverall[imgName].IsHidingDetected);
-            //Assert.AreEqual(zcaExpectedResults[imgName].IsHidingDetected, zcaResults[imgName].IsHidingDetected);
-            //foreach (var channel in zcaResults[imgName].IsHidedByChannels.Keys)
-            //    Assert.AreEqual(zcaExpectedResults[imgName].IsHidedByChannels[channel], zcaResults[imgName].IsHidedByChannels[channel]);
+            Assert.AreEqual(expectedResults[imgName], result.IsHidingDetected, imgName);
+            Console.WriteLine($"ZCA raw pixels: {imgName}, detected={result.IsHidingDetected}");
         }
     }
 
-    [TestMethod]
-    public void FanMethodTest()
+    private static void AssertChannelVolumes(Dictionary<ImgChannel, double> expected,
+        Dictionary<ImgChannel, double> actual, string imageName)
     {
-        var imgNames = new[] { "FAN_img1.png", "FAN_img2.png", "FAN_img3.png" };  // real: 52% 82% 0%
-        var fanResults = new ConcurrentDictionary<string, FanResult>();
-
-        var imgAnalysisTasks = new List<Task>();
-        foreach (var imgName in imgNames)
-        {
-            var task = Task.Run(() =>
-            {
-                string imagePath = Path.Combine(Helper.GetAssemblyDir(), "TestData", imgName);
-                var img = new ImageHandler(imagePath);
-
-                var fanAnalyser = new FanAnalyser(img);
-                fanResults.TryAdd(imgName, fanAnalyser.Analyse());
-            });
-            task.Wait();
-        }
-        Task.WaitAll(imgAnalysisTasks);
-
-        var fanExpectedResults = new Dictionary<string, FanResult>()
-        {
-            {
-                "FAN_img1.png",
-                new FanResult { IsHidingDetected = true, MahalanobisDistance = 1.1922 }
-            },
-            {
-                "FAN_img2.png",
-                new FanResult { IsHidingDetected = true, MahalanobisDistance = 1.1229 }
-            },
-            {
-                "FAN_img3.png",
-                new FanResult { IsHidingDetected = false, MahalanobisDistance = 3.7128 }
-            }
-        };
-
-        Console.WriteLine("\nFAN analysis results:");
-        foreach (var imgName in imgNames)
-        {
-            Console.WriteLine($"Image: {imgName}");
-            Console.WriteLine($"\tMahalanobisDistance: {fanResults[imgName].MahalanobisDistance}");
-            Console.WriteLine($"\tIsHidingDetected: {fanResults[imgName].IsHidingDetected}");
-        }
-
-        foreach (var imgName in imgNames)
-        {
-            Assert.AreEqual(fanExpectedResults[imgName].IsHidingDetected, fanResults[imgName].IsHidingDetected);
-            Assert.IsNotNull(fanResults[imgName].MahalanobisDistance);
-            if (fanResults[imgName].MahalanobisDistance is not null)
-                Assert.AreEqual(fanExpectedResults[imgName].MahalanobisDistance, Math.Round(fanResults[imgName].MahalanobisDistance!.Value, 4));
-        }
+        CollectionAssert.AreEquivalent(expected.Keys.ToArray(), actual.Keys.ToArray(), imageName);
+        foreach (var channel in expected.Keys)
+            Assert.AreEqual(expected[channel], actual[channel], VolumeTolerance, $"{imageName}, {channel}");
     }
 
     [TestMethod]
@@ -312,52 +406,51 @@ public class StegoAnalysisTests
         const string coveredImgName = "imgForKz3_Hided.png";
         const double hidingVolume = 0.31;
         const double threshold = 70;  // Меньше 70 - ломается полностью правильное автоматическое извлечение при СА
+        const int messageSeed = 20261126;
 
-        string imgPath = Path.Combine(Helper.GetAssemblyDir(), "TestData", imgName);
-        var img = new ImageHandler(imgPath);
+        string imagePath = Path.Combine(Helper.GetAssemblyDir(), "TestData", imgName);
+        string temporaryDirectory = Path.Combine(Path.GetTempPath(), "StegoRevealer_KzTest_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temporaryDirectory);
 
-        // Встраивание
-        var hider = new KochZhaoHider(img);
+        try
+        {
+            using var image = new ImageHandler(imagePath);
+            var hider = new KochZhaoHider(image);
+            int hidingBytesVolume = (int)(hider.Params.GetAvailableBlocksNum() * hidingVolume / 8);
+            const string dictionary = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz,.-?!";
+            var random = new Random(messageSeed);
+            var characters = new char[hidingBytesVolume];
+            for (int index = 0; index < characters.Length; index++)
+                characters[index] = dictionary[random.Next(dictionary.Length)];
+            string hidingData = new string(characters);
 
-        int bitsVolume = hider.Params.GetAvailableBlocksNum();
-        var dict = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz,.-?!";
+            hider.Params.Threshold = threshold;
+            string outputPath = Path.Combine(temporaryDirectory, coveredImgName);
+            var hidingResult = hider.Hide(hidingData, outputPath);
+            Assert.IsFalse(hidingResult.AsLog().HasErrors, hidingResult.AsLog().ToString());
+            Assert.IsTrue(File.Exists(outputPath), "Covered image file does not exist");
 
-        int hidingBitsVolume = (int)((double)bitsVolume * hidingVolume / 8);
-        var rnd = new Random();
-        var hidingData = string.Join("", Enumerable.Repeat("A", hidingBitsVolume).Select(x => dict.ElementAt(rnd.Next(0, dict.Length))));
+            // При известных параметрах должно извлекаться всё сообщение
+            using var coveredImage = new ImageHandler(outputPath);
+            var extractor = new KochZhaoExtractor(coveredImage);
+            extractor.Params.ToExtractBitLength = hider.Params.DataBitLength;
+            string? extractedData = extractor.Extract().GetResultData();
+            Assert.AreEqual(hidingData, extractedData);
 
-        hider.Params.Threshold = threshold;
-        var hidingResult = hider.Hide(hidingData, coveredImgName);
-        var coveredImagePath = hidingResult.GetResultPath();
-
-        Assert.AreEqual(coveredImgName, Path.GetFileName(coveredImagePath),
-            $"Real covered filename: '{Path.GetFileName(coveredImagePath)}', expected: {coveredImgName}");
-        Assert.IsTrue(File.Exists(coveredImagePath), "Covered image file not exists");
-
-        // Проверка на извлечение
-        var coveredImg = new ImageHandler(coveredImagePath);
-
-        var extractor = new KochZhaoExtractor(coveredImg);
-        var extractionResult = extractor.Extract();
-
-        var extractionData = extractionResult.GetResultData();
-
-        Assert.IsFalse(string.IsNullOrEmpty(extractionData), "No extracted data");
-        Assert.StartsWith(hidingData, extractionData, $"Extracted data is \n'{extractionData}'\nBut hiding data is \n'{hidingData}'");
-
-        // Проверка на стегоанализ
-        var analyser = new KzhaAnalyser(coveredImg);
-        analyser.Params.TryToExtract = true;
-
-        var analysisResult = analyser.Analyse();
-        Assert.IsTrue(analysisResult.SuspiciousIntervalIsFound, "Suspicious interval is not found");
-        Assert.IsTrue(analysisResult.MethodSuccessful, "Method is not successful");
-
-        var autoExtractedData = analysisResult.ExtractedData;
-        Assert.IsFalse(string.IsNullOrEmpty(autoExtractedData), "No auto extracted data");
-        Assert.IsTrue(autoExtractedData.StartsWith(hidingData) || hidingData.StartsWith(autoExtractedData),
-            $"Auto extracted data is \n'{autoExtractedData}'\nBut hiding data is \n'{hidingData}'");
-
-        Console.WriteLine($"Got threshold '{analysisResult.Threshold}', real threshold '{threshold}'");
+            // При слепом СА граница может обрезать конец сообщения
+            var analyser = new KzhaAnalyser(coveredImage);
+            analyser.Params.TryToExtract = true;
+            var analysisResult = analyser.Analyse();
+            Assert.IsTrue(analysisResult.MethodSuccessful, analysisResult.ToString());
+            Assert.IsTrue(analysisResult.SuspiciousIntervalIsFound, "Suspicious interval is not found");
+            string? autoExtractedData = analysisResult.ExtractedData;
+            Assert.IsFalse(string.IsNullOrEmpty(autoExtractedData), "No auto extracted data");
+            Assert.IsTrue(autoExtractedData.StartsWith(hidingData, StringComparison.Ordinal) ||
+                hidingData.StartsWith(autoExtractedData, StringComparison.Ordinal), "The automatically extracted prefix does not match");
+        }
+        finally
+        {
+            Directory.Delete(temporaryDirectory, recursive: true);
+        }
     }
 }

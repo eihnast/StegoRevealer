@@ -1,4 +1,11 @@
-﻿using Avalonia;
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -13,16 +20,6 @@ using StegoRevealer.StegoCore.AnalysisMethods;
 using StegoRevealer.StegoCore.CommonLib.Exceptions;
 using StegoRevealer.StegoCore.ImageHandlerLib;
 using StegoRevealer.UI.Lib;
-using StegoRevealer.UI.ViewModels;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Threading.Tasks;
 
 namespace StegoRevealer.UI.Tools;
 
@@ -30,12 +27,13 @@ public static class CommonTools
 {
     public static WriteableBitmap GetWriteableBitmapFromImageHandler(ImageHandler image)
     {
-        var writeableBitmap = new WriteableBitmap(new PixelSize(image.Width, image.Height), new Vector(96.0, 96.0), PixelFormat.Bgra8888, null);
+        var writeableBitmap = new WriteableBitmap(new PixelSize(image.Width, image.Height), new Vector(96.0, 96.0), PixelFormat.Rgba8888, AlphaFormat.Unpremul);
 
         var imgBytes = GetImageBytes(image);
         using (var frameBuffer = writeableBitmap.Lock())
         {
-            Marshal.Copy(imgBytes, 0, frameBuffer.Address, imgBytes.Length);
+            for (int y = 0; y < image.Height; y++)
+                Marshal.Copy(imgBytes, y * image.Width * 4, frameBuffer.Address + y * frameBuffer.RowBytes, image.Width * 4);
         }
 
         return writeableBitmap;
@@ -43,12 +41,12 @@ public static class CommonTools
 
     public static Bitmap GetAvaloniaBitmapFromImageHandler(ImageHandler image)
     {
-        var skBitmap = image.GetScImage().GetBitmap();
+        using var skBitmap = image.GetScImage().CreateBitmap();
         if (skBitmap is null)
             throw new OperationException("Error while loading image");
 
         var bitmap = new Bitmap(
-            PixelFormat.Bgra8888,
+            PixelFormat.Rgba8888,
             AlphaFormat.Unpremul,
             skBitmap.GetPixels(),
             new PixelSize(skBitmap.Width, skBitmap.Height),
@@ -121,7 +119,7 @@ public static class CommonTools
         return imageBytes;
     }
 
-    public static byte[] GetImageBytes(ImageHandler image) => image.GetScImage().GetBitmap()?.Bytes ?? new byte[0];
+    public static byte[] GetImageBytes(ImageHandler image) => image.GetScImage().GetRgbaBytes();
 
     public static void TextInput_ValidationForInteger(object? sender, TextInputEventArgs e)
     {
@@ -189,7 +187,7 @@ public static class CommonTools
     private static List<Key> AllowedDigitKeys = new List<Key>() { Key.D0, Key.D1, Key.D2, Key.D3, Key.D4, Key.D5, Key.D6, Key.D7, Key.D8, Key.D9 };
     private const Key DoubleSeparatorKey = Key.OemComma;
     private const Key MinusKey = Key.OemMinus;
-    private static List<char> AllowedDigitKeysChars = new List<char>() { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    private static List<char> AllowedDigitKeysChars = new List<char>() { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' };
     private const char DoubleSeparatorKeyChar = ',';
     private const char MinusKeyChar = '-';
     public static void FilterInput(TextBox textBox, KeyEventArgs e, FilterInputStrategy strategy)

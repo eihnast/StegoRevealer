@@ -53,9 +53,14 @@ public class KochZhaoExtractor : IExtractor
         var oldKzParams = Params;
         Params = kzParams;
 
-        result = ExtractAlgorithm();
-        Params = oldKzParams;  // Возврат параметров
-        return result;
+        try
+        {
+            return ExtractAlgorithm();
+        }
+        finally
+        {
+            Params = oldKzParams;  // Возврат параметров
+        }
     }
 
     // Логика метода с текущими параметрами

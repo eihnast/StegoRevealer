@@ -60,19 +60,29 @@ public partial class ExtractorView : UserControl
         LoadImageButton.IsEnabled = false;  // Блокируем кнопку выбора изображения
         ParamsExpander.IsEnabled = false;  // Блокируем всю панель выбора методов
         LoadingOverlay.IsVisible = true;
-        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Render);
 
-        _vm.ResetResults();
-        ResetResultsExpander();
-        await Task.Run(_vm.StartExtraction);
+        try
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Render);
 
-        UpdateResults();
-        _vm.IsParamsOpened = false;
+            _vm.ResetResults();
+            ResetResultsExpander();
 
-        LoadingOverlay.IsVisible = false;
-        LoadImageButton.IsEnabled = true;  // Снимаем блокировку кнопки выбора изображения
-        ParamsExpander.IsEnabled = true;  // Снимаем блокировку всей панели выбора методов
-        StartExtraction.IsEnabled = true;  // Снимаем блокировку кнопки запуска СА
+            await _vm.StartExtraction();
+            UpdateResults();
+            _vm.IsParamsOpened = false;
+        }
+        catch (Exception ex)
+        {
+            CommonLogger.LogError($"Operation failed: [{ex.GetType().Name}] {ex.Message}");
+        }
+        finally
+        {
+            LoadingOverlay.IsVisible = false;
+            LoadImageButton.IsEnabled = true;  // Снимаем блокировку кнопки выбора изображения
+            ParamsExpander.IsEnabled = true;  // Снимаем блокировку всей панели выбора методов
+            StartExtraction.IsEnabled = true;  // Снимаем блокировку кнопки запуска СА
+        }
     }
 
     private void UpdateResults()

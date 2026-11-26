@@ -109,6 +109,15 @@ public class MainWindowViewModel : ViewModelBase
             CurrentViewModel = vm;
     }
 
+    public async Task StopBackgroundOperations()
+    {
+        foreach (var viewModel in _viewModelsInstances.GetByType(typeof(ApiLauncherViewModel)))
+        {
+            if (viewModel is ApiLauncherViewModel apiLauncher)
+                await apiLauncher.StopApi();
+        }
+    }
+
     public async Task CopyToClipboard(string text)
     {
         if (_mainWindow?.Clipboard is not null)

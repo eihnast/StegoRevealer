@@ -41,6 +41,9 @@ public static class BlocksTraverseHelper
     /// </summary>
     public static Sc2DPoint GetBlockIndexesBy2DLinearIndex(int linearIndex, ImageBlocks blocks, TraverseType traverseType = TraverseType.Horizontal)
     {
+        if (linearIndex < 0 || linearIndex >= blocks.BlocksNum)
+            throw new IndexOutOfRangeException("Block index is outside the image");
+
         if (traverseType is TraverseType.Horizontal)
         {
             int line = linearIndex / blocks.BlocksInRow;
@@ -70,8 +73,7 @@ public static class BlocksTraverseHelper
         if (options.InterlaceChannels)  // Чередование каналов (Block1 {R;G;B} --> 0,1,2)
         {
             channel = (int)options.Channels[linearIndex % options.Channels.Count];
-            var rawIndexValue = (decimal)linearIndex / options.Channels.Count;
-            blockLinearIndex = Convert.ToInt32(Math.Round(rawIndexValue, MidpointRounding.ToPositiveInfinity));
+            blockLinearIndex = linearIndex / options.Channels.Count;
         }
         else  // Поканально (R: Block1, Block2, Block3 --> 0,1,2)
         {
@@ -81,7 +83,7 @@ public static class BlocksTraverseHelper
             blockLinearIndex = linearIndex - channelInnerIndex * (w * h);
         }
 
-        var (line, column) = GetBlockIndexesBy2DLinearIndex(blockLinearIndex, blocks).AsTuple();
+        var (line, column) = GetBlockIndexesBy2DLinearIndex(blockLinearIndex, blocks, options.TraverseType).AsTuple();
         return new ScPointCoords(line, column, channel);
     }
 
@@ -124,7 +126,7 @@ public static class BlocksTraverseHelper
         (int line, int column, int channelId) = blockIndexes.AsTuple();
 
         var blockPixelsIndexes = blocks[line, column];
-        var block = new byte[blocks.BlockHeight, blocks.BlockWidth];
+        var block = new byte[blockPixelsIndexes.Rd.Y - blockPixelsIndexes.Lt.Y + 1, blockPixelsIndexes.Rd.X - blockPixelsIndexes.Lt.X + 1];
 
         for (int i = blockPixelsIndexes.Lt.Y; i <= blockPixelsIndexes.Rd.Y; i++)
             for (int j = blockPixelsIndexes.Lt.X; j <= blockPixelsIndexes.Rd.X; j++)
@@ -141,7 +143,7 @@ public static class BlocksTraverseHelper
         (int line, int column) = blockIndexes.AsTuple();
 
         var blockPixelsIndexes = blocks[line, column];
-        var block = new byte[blocks.BlockHeight, blocks.BlockWidth, channels.Count];
+        var block = new byte[blockPixelsIndexes.Rd.Y - blockPixelsIndexes.Lt.Y + 1, blockPixelsIndexes.Rd.X - blockPixelsIndexes.Lt.X + 1, channels.Count];
 
         for (int i = blockPixelsIndexes.Lt.Y; i <= blockPixelsIndexes.Rd.Y; i++)
             for (int j = blockPixelsIndexes.Lt.X; j <= blockPixelsIndexes.Rd.X; j++)
@@ -161,37 +163,52 @@ public static class BlocksTraverseHelper
         ImageBlocks blocks, BlocksTraverseOptions options, int? blocksNum = null)
     {
         int overallCount = 0;
-        CorrectBlocksNum(ref blocksNum, blocks);
+        int availableBlocks = 0;
+        var indexes = new int[options.Channels.Count];
 
-        // Стартовые линейные индексы блоков
-        int[] indexes = new int[options.Channels.Count];  // Хранит линейный индекс текущего рабочего блока для каждого канала
         for (int i = 0; i < options.Channels.Count; i++)
-            indexes[i] = options.StartBlocks[i];
+        {
+            int start = options.StartBlocks[options.Channels[i]];
+
+            if (start < 0 || start > blocks.BlocksNum)
+                throw new ArgumentOutOfRangeException(nameof(options.StartBlocks));
+
+            indexes[i] = start;
+            availableBlocks += blocks.BlocksNum - start;
+        }
+
+        int count = blocksNum.HasValue && blocksNum.Value >= 0 
+            ? Math.Min(blocksNum.Value, availableBlocks) 
+            : availableBlocks;
 
         if (!options.InterlaceChannels)  // Поканально
         {
-            int channelIndex = 0;
-            while (channelIndex < options.Channels.Count && overallCount < blocksNum)
+            for (int channelIndex = 0; channelIndex < options.Channels.Count && overallCount < count; channelIndex++)
             {
-                var (line, column) = GetBlockIndexesBy2DLinearIndex(indexes[channelIndex], blocks, options.TraverseType).AsTuple();  // Индексы блока в матрице
-                yield return new ScPointCoords(line, column, (int)options.Channels[channelIndex]);
-                overallCount++;
-                indexes[channelIndex]++;
+                while (indexes[channelIndex] < blocks.BlocksNum && overallCount < count)
+                {
+                    var point = GetBlockIndexesBy2DLinearIndex(indexes[channelIndex], blocks, options.TraverseType);
+                    yield return new ScPointCoords(point.Y, point.X, (int)options.Channels[channelIndex]);
 
-                if (line == blocks.BlocksInColumn - 1 && column == blocks.BlocksInRow - 1)
-                    channelIndex++;  // Придостижении последнего блока в 2D матрице переходим к следующему каналу
+                    overallCount++;
+                    indexes[channelIndex]++;
+                }
             }
         }
         else  // Чересканально
         {
-            while (overallCount < blocksNum)
+            while (overallCount < count)
             {
-                for (int k = 0; k < options.Channels.Count && overallCount < blocksNum; k++)
+                for (int channelIndex = 0; channelIndex < options.Channels.Count && overallCount < count; channelIndex++)
                 {
-                    var (line, column) = GetBlockIndexesBy2DLinearIndex(indexes[k], blocks, options.TraverseType).AsTuple();  // Индексы блока в матрице
-                    yield return new ScPointCoords(line, column, (int)options.Channels[k]);
+                    if (indexes[channelIndex] >= blocks.BlocksNum)
+                        continue;
+
+                    var point = GetBlockIndexesBy2DLinearIndex(indexes[channelIndex], blocks, options.TraverseType);
+                    yield return new ScPointCoords(point.Y, point.X, (int)options.Channels[channelIndex]);
+
                     overallCount++;
-                    indexes[k]++;
+                    indexes[channelIndex]++;
                 }
             }
         }
@@ -244,7 +261,8 @@ public static class BlocksTraverseHelper
         var rnd = options.Seed.HasValue ? new Random(options.Seed.Value) : new Random();
 
         int blocksLinearLength = blocks.BlocksNum * options.Channels.Count;
-        CorrectBlocksNum(ref blocksNum, blocks);
+        if (!blocksNum.HasValue || blocksNum < 0 || blocksNum > blocksLinearLength)
+            blocksNum = blocksLinearLength;
 
         // Массив общих линейных индексов блоков
         var allLinearIndexes = Enumerable.Range(0, blocksLinearLength).ToArray();  // Формирование

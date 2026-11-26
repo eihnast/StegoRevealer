@@ -37,6 +37,7 @@ public class KzhaMethodParametersViewModel : ParametersWindowViewModelBaseChild,
 
         KzhaParamsDto kzhaParamsDto = new KzhaParamsDto(kzhaParameters);
 
+        SearchMethodIndex = (int)kzhaParamsDto.SearchMethod;
         TryToExtract = kzhaParamsDto.TryToExtract;
         CutCoefficientValue = kzhaParamsDto.CutCoefficient;
         ThresholdValue = kzhaParamsDto.Threshold;
@@ -54,6 +55,7 @@ public class KzhaMethodParametersViewModel : ParametersWindowViewModelBaseChild,
     {
         KzhaParamsDto result = new KzhaParamsDto();
 
+        result.SearchMethod = (KzhaSearchMethod)SearchMethodIndex;
         result.TryToExtract = TryToExtract;
         result.CutCoefficient = CutCoefficientValue;
         result.Threshold = ThresholdValue;
@@ -98,6 +100,19 @@ public class KzhaMethodParametersViewModel : ParametersWindowViewModelBaseChild,
 
     // Поля - параметры
 
+    private int _searchMethodIndex = (int)KzhaSearchMethod.Hybrid;
+    public int SearchMethodIndex
+    {
+        get => _searchMethodIndex;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _searchMethodIndex, value);
+            this.RaisePropertyChanged(nameof(IsCutCoefficientEnabled));
+        }
+    }
+
+    public bool IsCutCoefficientEnabled => SearchMethodIndex != (int)KzhaSearchMethod.Original;
+
     private bool _tryToExtract = true;
     public bool TryToExtract
     {
@@ -105,14 +120,14 @@ public class KzhaMethodParametersViewModel : ParametersWindowViewModelBaseChild,
         set => this.RaiseAndSetIfChanged(ref _tryToExtract, value);
     }
 
-    private double _cutCoefficientValue = 0.80;
+    private double _cutCoefficientValue = 0.35;
     public double CutCoefficientValue
     {
         get => _cutCoefficientValue;
         set => this.RaiseAndSetIfChanged(ref _cutCoefficientValue, value);
     }
 
-    private double _thresholdValue = 70.0;
+    private double _thresholdValue = 20.0;
     public double ThresholdValue
     {
         get => _thresholdValue;

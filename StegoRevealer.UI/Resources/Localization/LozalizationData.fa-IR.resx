@@ -436,8 +436,8 @@
   <data name="Params.Spa.UseDoubleDirection" xml:space="preserve">
     <value>استفاده از دو گذر</value>
   </data>
-  <data name="Params.Fan.ComThreshold" xml:space="preserve">
-    <value>آستانه فاصله ماهالانوبیس (مرکز جرم، COM)</value>
+  <data name="Params.Fan.LikelihoodRatioThreshold" xml:space="preserve">
+    <value>آستانهٔ نسبت درست‌نمایی</value>
   </data>
   <data name="Params.Kzha.AutoExtract" xml:space="preserve">
     <value>استخراج خودکار اطلاعات</value>
@@ -455,10 +455,10 @@
     <value>ضرایب موجود</value>
   </data>
   <data name="Params.Zca.RatioThreshold" xml:space="preserve">
-    <value>آستانه نسبت فشرده‌سازی</value>
+    <value>آستانه تفاوت نسبت فشرده‌سازی</value>
   </data>
   <data name="Params.Zca.OverallCompression" xml:space="preserve">
-    <value>تحلیل کامل (همه کانال‌ها با هم)</value>
+    <value>ترکیب کانال‌ها درون هر بلوک</value>
   </data>
   <data name="Params.Zca.CompressMethod.Title" xml:space="preserve">
     <value>انتخاب روش فشرده‌سازی</value>
@@ -485,7 +485,7 @@
     <value>وجود ندارد</value>
   </data>
   <data name="AnalyzerTab.Results.FanMethodEstimation" xml:space="preserve">
-    <value>ارزیابی نرخ جاسازی با روش FAN (HCF-COM)</value>
+    <value>نتیجهٔ نهان‌کاوی FAN (HCF-COM)</value>
   </data>
   <data name="AnalyzerTab.Results.HidingDetected" xml:space="preserve">
     <value>شناسایی شد</value>
@@ -639,5 +639,17 @@
   </data>
   <data name="ApiLauncherTab.Config.Https" xml:space="preserve">
     <value>استفاده از HTTPS</value>
+  </data>
+  <data name="Params.Zca.AutomaticBlockSize" xml:space="preserve">
+    <value>انتخاب اندازه بلوک بر اساس ابعاد تصویر</value>
+  </data>
+  <data name="Params.Fan.LikelihoodRatioTooltip" xml:space="preserve">
+    <value>نسبت درست‌نمایی ویژگی‌ها برای تصاویر دارای دادهٔ پنهان و تصاویر اصلی. آستانهٔ ۱ متناظر با احتمال‌های پیشین برابر دو کلاس است؛ افزایش آن تعداد تشخیص‌ها را کاهش می‌دهد. قاعدهٔ تصمیم: ln Λ &gt; ln T. مقدار پیش‌فرض با تصاویر اصلیِ کنارگذاشته‌شده برای کالیبراسیون تنظیم می‌شود.</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequencies" xml:space="preserve">
+    <value>نرمال‌سازی فراوانی‌های مورد انتظار</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequenciesTooltip" xml:space="preserve">
+    <value>مجموع فراوانی‌های مورد انتظار را با مجموع فراوانی‌های مشاهده‌شده برابر می‌کند و نسبت کلی صفرها و یک‌ها را در نمونهٔ جاری در نظر می‌گیرد.</value>
   </data>
 </root>

@@ -10,7 +10,7 @@ namespace StegoRevealer.UI.Lib.MethodsHelper;
 
 /// <summary>
 /// DTO для параметров алгоритма стегоанализа метода Коха-Жао: 
-/// <see cref="KochZhaoParameters"/>
+/// <see cref="KzhaParameters"/>
 /// </summary>
 public class KzhaParamsDto : IParamsDto<KzhaParameters>
 {
@@ -18,7 +18,9 @@ public class KzhaParamsDto : IParamsDto<KzhaParameters>
 
     public double Threshold { get; set; } = 20;
 
-    public double CutCoefficient { get; set; } = 0.8;
+    public KzhaSearchMethod SearchMethod { get; set; } = KzhaSearchMethod.Hybrid;
+
+    public double CutCoefficient { get; set; } = 0.35;
 
     public List<ScIndexPair> AnalysisCoeffs { get; set; } = new()
     {
@@ -40,6 +42,7 @@ public class KzhaParamsDto : IParamsDto<KzhaParameters>
         foreach (var channel in parameters.Channels)
             Channels.Add(channel);
 
+        SearchMethod = parameters.SearchMethod;
         Threshold = parameters.Threshold;
         CutCoefficient = parameters.CutCoefficient;
 
@@ -61,6 +64,7 @@ public class KzhaParamsDto : IParamsDto<KzhaParameters>
         foreach (var channel in Channels)
             parameters.Channels.Add(channel);
 
+        parameters.SearchMethod = SearchMethod;
         parameters.Threshold = Threshold;
         parameters.CutCoefficient = CutCoefficient;
 

@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using StegoRevealer.StegoCore.CommonLib;
+using System.Diagnostics;
 using System.Reflection;
 using StegoRevealer.StegoCore.AnalysisMethods.StatisticalMetrics.Calculators;
 using StegoRevealer.StegoCore.AnalysisMethods.StatisticalMetrics.Entities;
@@ -42,6 +43,7 @@ public class StatmAnalyser
     /// <param name="verboseLog">Вести подробный лог</param>
     public StatmResult Analyse(bool verboseLog = false)
     {
+        using var session = AnalysisSession.Enter(Params.Image);
         var timer = Stopwatch.StartNew();
 
         var result = new StatmResult();
@@ -51,6 +53,10 @@ public class StatmAnalyser
         try
         {
             AnalyseInner(result);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -67,28 +73,13 @@ public class StatmAnalyser
 
     public void AnalyseInner(StatmResult result)
     {
-        var noiseCalcTask = new Task<double>(() => new NoiseCalculator(Params).CalcNoiseLevel(NoiseCalculator.NoiseCalculationMethod.Method2));  // Шум
-        var sharpnessCalcTask = new Task<double>(() => new SharpnessCalculator(Params).CalcSharpness());  // Резкость
-        var blurCalcTask = new Task<double>(() => new BlurCalculator(Params).CalcBlur());  // Размытость
-        var contrastCalcTask = new Task<double>(() => new ContrastCalculator(Params).CalcContrast());  // Контраст
-        var entropyCalcTask = new Task<EntropyData>(() => new EntropyCalculator(Params).CalcEntropy());  // Энтропия
+        using var session = AnalysisSession.Enter(Params.Image);
 
-        noiseCalcTask.Start();
-        sharpnessCalcTask.Start();
-        blurCalcTask.Start();
-        contrastCalcTask.Start();
-        entropyCalcTask.Start();
+        result.NoiseValue = new NoiseCalculator(Params).CalcNoiseLevel(NoiseCalculator.NoiseCalculationMethod.Method2);  // Шум
+        result.SharpnessValue = new SharpnessCalculator(Params).CalcSharpness();  // Резкость
+        result.BlurValue = new BlurCalculator(Params).CalcBlur();  // Размытость
 
-        noiseCalcTask.Wait();
-        sharpnessCalcTask.Wait();
-        blurCalcTask.Wait();
-        contrastCalcTask.Wait();
-        entropyCalcTask.Wait();
-
-        result.NoiseValue = noiseCalcTask.Result;
-        result.SharpnessValue = sharpnessCalcTask.Result;
-        result.BlurValue = blurCalcTask.Result;
-        result.ContrastValue = contrastCalcTask.Result;
-        result.EntropyValues = entropyCalcTask.Result;
+        result.ContrastValue = new ContrastCalculator(Params).CalcContrast();  // Контраст
+        result.EntropyValues = new EntropyCalculator(Params).CalcEntropy();
     }
 }

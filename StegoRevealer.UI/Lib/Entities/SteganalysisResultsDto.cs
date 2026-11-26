@@ -36,7 +36,8 @@ public class SteganalysisResultsDto
     // FAN (HCF-COM)
     public SaMethodExecutionState MethodFanState { get; private set; } = SaMethodExecutionState.NotExecuted;
     public bool IsFanHidingDetected { get; private set; } = false;
-    public double? FanMahalanobisDistance { get; private set; } = 0.0;
+    public double? FanMahalanobisDistance { get; private set; }
+    public double? FanDecisionScore { get; private set; }
     public List<string> FanErrors { get; private set; } = new();
 
     // ZCA
@@ -110,6 +111,7 @@ public class SteganalysisResultsDto
             MethodFanState = GetMethodState(fanRes);
             IsFanHidingDetected = fanRes.IsHidingDetected;
             FanMahalanobisDistance = fanRes.MahalanobisDistance;
+            FanDecisionScore = fanRes.DecisionScore;
             FanErrors = GetErrorsEntries(fanRes);
         }
 

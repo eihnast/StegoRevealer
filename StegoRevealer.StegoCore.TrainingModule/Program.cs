@@ -97,7 +97,7 @@ internal static class Program
                 RsRelativeVolume = imgData.RsRelativeVolume,
                 KzhaHorizontalBitsVolume = imgData.KzhaHorizontalBitsVolume,
                 KzhaHorizontalThreshold = imgData.KzhaHorizontalThreshold,
-                KzhaVerticalBitsVolume = imgData.KzhaVerticalThreshold,
+                KzhaVerticalBitsVolume = imgData.KzhaVerticalBitsVolume,
                 KzhaVerticalThreshold = imgData.KzhaVerticalThreshold,
                 Noise = imgData.Noise,
                 Sharpness = imgData.Sharpness,
@@ -227,7 +227,7 @@ internal static class Program
             processedData = processedData.Skip(learningDataLen).ToList();
 
         // Записываем исправленный файл
-        var processedDataFileName = 
+        var processedDataFileName =
             Path.Combine(Path.GetDirectoryName(dataPath) ?? "", Path.GetFileNameWithoutExtension(dataPath) + "_DotDecimalSeparator" + Path.GetExtension(dataPath));
         File.WriteAllLines(processedDataFileName, processedData);
 

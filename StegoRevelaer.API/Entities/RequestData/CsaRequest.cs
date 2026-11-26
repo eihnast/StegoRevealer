@@ -11,6 +11,7 @@ public class CsaRequest : BaseAnalysisRequest
     public bool UseSeparateChannelsCalc { get; set; } = true;
     public bool UseUnitedCnum { get; set; } = true;
     public bool UsePreviousCnums { get; set; } = true;
+    public bool NormalizeExpectedFrequencies { get; set; } = true;
     public bool ExcludeZeroPairs { get; set; } = true;
     public bool UseUnifiedCategories { get; set; } = true;
     public int UnifyingCategoriesThreshold { get; set; } = 4;
@@ -29,6 +30,7 @@ public class CsaRequest : BaseAnalysisRequest
             UseSeparateChannelsCalc = UseSeparateChannelsCalc,
             UseUnitedCnum = UseUnitedCnum,
             UsePreviousCnums = UsePreviousCnums,
+            NormalizeExpectedFrequencies = NormalizeExpectedFrequencies,
             ExcludeZeroPairs = ExcludeZeroPairs,
             UseUnifiedCategories = UseUnifiedCategories,
             UnifyingCategoriesThreshold = UnifyingCategoriesThreshold,

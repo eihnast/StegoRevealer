@@ -1,4 +1,5 @@
-﻿using StegoRevealer.StegoCore.CommonLib.ScTypes;
+﻿using System.Text.Json.Serialization;
+using StegoRevealer.StegoCore.CommonLib.ScTypes;
 using StegoRevealer.StegoCore.Logger;
 
 namespace StegoRevealer.StegoCore.AnalysisMethods.KochZhaoAnalysis;
@@ -16,12 +17,22 @@ public class KzhaResult : LoggedResult, ILoggedAnalysisResult
 
 
     /// <summary>
+    /// Cпособ поиска области
+    /// </summary>
+    public KzhaSearchMethod SearchMethod { get; set; } = KzhaSearchMethod.Hybrid;
+
+    /// <summary>
+    /// Минимальный порог обнаружения
+    /// </summary>
+    public double DetectionLevel { get; set; }
+
+    /// <summary>
     /// Найден ли подозрительный интервал
     /// </summary>
     public bool SuspiciousIntervalIsFound { get; set; } = false;
     
     /// <summary>
-    /// Вычисленный порог скрытия
+    /// Оценка порога скрытия
     /// </summary>
     public double Threshold { get; set; }
 
@@ -43,6 +54,7 @@ public class KzhaResult : LoggedResult, ILoggedAnalysisResult
     /// <summary>
     /// Граница (индексы блоков) подозрительного интервала
     /// </summary>
+    [JsonConverter(typeof(KzhaIntervalJsonConverter))]
     public (int leftInd, int rightInd)? SuspiciousInterval { get; set; }
 
     /// <summary>

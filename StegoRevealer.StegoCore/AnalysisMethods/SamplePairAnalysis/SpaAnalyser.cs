@@ -1,25 +1,17 @@
 ﻿using System.Diagnostics;
+using StegoRevealer.StegoCore.CommonLib;
 using StegoRevealer.StegoCore.ImageHandlerLib;
 
 namespace StegoRevealer.StegoCore.AnalysisMethods.SamplePairAnalysis;
 
+/*
+ * Dumitrescu, S. Detection of LSB Steganography via Sample Pair Analysis 
+ * / S. Dumitrescu, X. Wu, Z. Wang // Lecture Notes in Computer Science. – 2003. – № 2578 – С. 355-372.
+ * https://www.researchgate.net/publication/3318635_Detection_of_LSB_steganography_via_sample_pair_analysis
+ */
 public class SpaAnalyser
 {
-    private const string MethodName = "SPA (Sample Pair Analysis)";
-
-    private static readonly object _lock = new object();
-
-    /// <summary>
-    /// Параметры метода
-    /// </summary>
     public SpaParameters Params { get; set; }
-
-    /// <summary>
-    /// Внутренний метод-прослойка для записи в лог
-    /// </summary>
-    private Action<string>? _writeToLog = null;
-
-    private bool _verboseLog = false;
 
     public SpaAnalyser(ImageHandler image)
     {
@@ -28,218 +20,208 @@ public class SpaAnalyser
 
     public SpaAnalyser(SpaParameters parameters)
     {
+        ArgumentNullException.ThrowIfNull(parameters);
+
         Params = parameters;
     }
 
-
-    /// <summary>
-    /// Запуск стегоанализа
-    /// </summary>
-    /// <param name="verboseLog">Вести подробный лог</param>
     public SpaResult Analyse(bool verboseLog = false)
     {
-        _verboseLog = verboseLog;
         var timer = Stopwatch.StartNew();
-
         var result = new SpaResult();
-        _writeToLog = result.LogInfo;
 
-        _writeToLog($"Started steganalysis by method '{MethodName}' for image '{Params.Image.ImgName}'");
+        result.LogInfo("Started SPA");
 
         try
         {
-            AnalyseInner(result).Wait();
+            var settings = CaptureSettings();
+            using var session = AnalysisSession.Enter(settings.Image);
+            AnalyseInner(result, settings, verboseLog);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            result.LogError($"Fatal error while executing '{MethodName}': [{ex.GetType().Name}] {ex.Message}");
+            result.LogError($"SPA: [{ex.GetType().Name}] {ex.Message}");
             result.MethodSuccessful = false;
         }
+        finally
+        {
+            timer.Stop();
+            result.ElapsedTime = timer.ElapsedMilliseconds;
+        }
 
-        timer.Stop();
-        _writeToLog($"Steganalysis by method '{MethodName}' ended for {timer.ElapsedMilliseconds} ms");
+        result.LogInfo($"SPA ended for {result.ElapsedTime} ms");
 
-        result.ElapsedTime = timer.ElapsedMilliseconds;
         return result;
     }
 
-    public async Task AnalyseInner(SpaResult result)
+    private struct PairCounts
     {
-        var analysisTasks = new List<Task>();
-        foreach (var channel in Params.Channels)
+        public long P;  // Все выбранные пары
+        public long W;  // Пары Y1: старшие семь бит совпадают, НЗБ различаются
+        public long X;  // Объединение категорий Xi
+        public long Y;  // Объединение категорий Yi
+        public long Z;  // Пары D0: значения совпадают
+
+        public void Add(PairCounts other)
         {
-            analysisTasks.Add(Task.Run(async () =>
-            {
-                double volume = 0.0;
-
-                switch (Params.MethodVersion)
-                {
-                    case SpaVersion.Original:
-                        volume = await AnalyzeInOneChannel((int)channel);
-                        break;
-                    case SpaVersion.StegExpose:
-                        volume = await AnalyzeInOneChannelStegExpose((int)channel);
-                        break;
-                    default:
-                        throw new ArgumentOutOfRangeException(nameof(Params.MethodVersion), "Unknown SPA version");
-                }
-
-                lock (_lock)
-                {
-                    result.MessageRelativeVolumesByChannels[channel] = volume;
-                    _writeToLog?.Invoke($"Relative message volume at channel '{channel}': {volume}");
-                }
-            }));
+            P += other.P;
+            W += other.W;
+            X += other.X;
+            Y += other.Y;
+            Z += other.Z;
         }
-        await Task.WhenAll(analysisTasks);
-
-        result.MessageRelativeVolume = result.MessageRelativeVolumesByChannels.Values.Average();
-        _writeToLog?.Invoke($"Average relative message volume = {result.MessageRelativeVolume}");
     }
 
-    // Классическая версия метода
-    private async Task<double> AnalyzeInOneChannel(int channgelId)
+    private static void AnalyseInner(SpaResult result, AnalysisSettings settings, bool verboseLog)
     {
-        double P = 0.0, Q = 0.0;
-        if (!Params.UseDoubleDirection)
-            (P, Q) = CalcPairsValues(channgelId, Params.Direction);
-        else
+        result.MessageRelativeVolumesByChannels.Clear();
+        result.MessageRelativeVolume = double.NaN;
+
+        var image = settings.Image.GetScImage();
+        var channels = settings.Channels.Select(channel => (int)channel).ToArray();
+        var cancellationToken = AnalysisSession.CancellationToken;
+
+        var parts = AnalysisParallel.ExecuteInParts(image.Height, (start, end) =>
         {
-            double horizP = 0.0, horizQ = 0.0, vertP = 0.0, vertQ = 0.0;
-            var tasks = new List<Task>
+            var local = new PairCounts[channels.Length];
+
+            for (int y = start; y < end; y++)
             {
-                Task.Run(() => (horizP, horizQ) = CalcPairsValues(channgelId, PairDirection.Horizontal)),
-                Task.Run(() => (vertP, vertQ) = CalcPairsValues(channgelId, PairDirection.Vertical))
-            };
-            await Task.WhenAll(tasks);
+                cancellationToken.ThrowIfCancellationRequested();
 
-            P = horizP + vertP;
-            Q = horizQ + vertQ;
-        }
+                var row = image.GetPixelRow(y);
+                var next = y + 1 < image.Height ? image.GetPixelRow(y + 1) : ReadOnlySpan<ScPixel>.Empty;
 
-        // Вычисление статистики и вероятности наличия стегоданных
-        double p = P + Q == 0 ? 0 : Math.Abs((double)(P - Q) / (P + Q));
-        p = Math.Max(0, Math.Min(1, p));
-        return p;
-    }
-
-    private (double P, double Q) CalcPairsValues(int channgelId, PairDirection pairDirection)
-    {
-        int P = 0, Q = 0;
-        var imar = Params.Image.ImgArray;
-
-        int localWidth = Params.Image.Width;
-        if (pairDirection is not PairDirection.Vertical)
-            localWidth--;
-        int localHeight = Params.Image.Height;
-        if (pairDirection is not PairDirection.Horizontal)
-            localHeight--;
-
-        Parallel.For(0, localHeight, y =>
-        {
-            for (int x = 0; x < localWidth; x++)
-            {
-                (byte x1, byte x2) = GetPairValues(imar, y, x, channgelId, pairDirection);
-                int diff = x1 - x2;
-
-                if (Math.Abs(diff) == 1)
+                for (int x = 0; x < row.Length; x++)
                 {
-                    if ((x1 & 1) == 0 && diff == 1)
-                        Interlocked.Increment(ref P);
-                    else if ((x1 & 1) == 1 && diff == -1)
-                        Interlocked.Increment(ref P);
-                    else if ((x1 & 1) == 0 && diff == -1)
-                        Interlocked.Increment(ref Q);
-                    else if ((x1 & 1) == 1 && diff == 1)
-                        Interlocked.Increment(ref Q);
+                    var first = row[x];
+
+                    if (settings.Horizontal && x + 1 < row.Length && (settings.AllAdjacentPairs || x % 2 == 0))
+                        CountPair(local, channels, first, row[x + 1]);
+
+                    if (settings.Vertical && !next.IsEmpty && (settings.AllAdjacentPairs || y % 2 == 0))
+                        CountPair(local, channels, first, next[x]);
+
+                    if (settings.Diagonal && !next.IsEmpty && x + 1 < row.Length)
+                        CountPair(local, channels, first, next[x + 1]);
                 }
             }
+
+            return local;
         });
 
-        return (P, Q);
-    }
-
-    /// <summary>
-    /// Получает значения пары пикселей в зависимости от направления
-    /// </summary>
-    private (byte p1, byte p2) GetPairValues(ImageArray imgArray, int y, int x, int channelId, PairDirection? pairDirection = null)
-    {
-        byte p1 = imgArray[y, x, channelId];
-
-        pairDirection ??= Params.Direction;
-        byte p2 = pairDirection switch
+        for (int channelIndex = 0; channelIndex < channels.Length; channelIndex++)
         {
-            PairDirection.Horizontal => imgArray[y, x + 1, channelId],
-            PairDirection.Vertical => imgArray[y + 1, x, channelId],
-            PairDirection.Diagonal => imgArray[y + 1, x + 1, channelId],
-            _ => (byte)0
-        };
-        return (p1, p2);
-    }
+            var counts = new PairCounts();
 
-    // Реализация StegExpose-версии
-    private async Task<double> AnalyzeInOneChannelStegExpose(int channgelId)
-    {
-        int[] histogram = new int[256];
-        var imar = Params.Image.ImgArray;
+            foreach (var part in parts)
+                counts.Add(part[channelIndex]);
 
-        int P = 0, X = 0, Y = 0, Z = 0, W = 0;
+            // Формула (35): C0 = W + Z, P = X + Y + Z.
+            double a = 0.5 * (counts.W + counts.Z);
+            double b = 2.0 * counts.X - counts.P;
+            double c = counts.Y - counts.X;
+            double value = CalculateMessageRelativeVolume(a, b, c);
+            var channel = settings.Channels[channelIndex];
 
-        void calcValues(byte u, byte v)
-        {
-            if ((u >> 1 == v >> 1) && (v & 0x1) != (u & 0x1))
-                Interlocked.Increment(ref W);
-            if (u == v)
-                Interlocked.Increment(ref Z);
-            if ((v == (v >> 1) << 1) && (u < v) || (v != (v >> 1) << 1) && (u > v))
-                Interlocked.Increment(ref X);
-            if ((v == (v >> 1) << 1) && (u > v) || (v != (v >> 1) << 1) && (u < v))
-                Interlocked.Increment(ref Y);
-            Interlocked.Increment(ref P);
-        }
+            result.MessageRelativeVolumesByChannels[channel] = value;
 
-        Task[] tasks = [
-            Task.Run(() =>
-                Parallel.For(0, Params.Image.Height, y =>
-                {
-                    for (int x = 0; x < Params.Image.Width - 1; x += 2)
-                        calcValues(imar[y, x, channgelId], imar[y, x + 1, channgelId]);
-                })
-            ),
-            Task.Run(() =>
-                Parallel.For(0, Params.Image.Width, x =>
-                {
-                    for (int y = 0; y < Params.Image.Height - 1; y += 2)
-                        calcValues(imar[y, x, channgelId], imar[y + 1, x, channgelId]);
-                })
-            )
-        ];
-        await Task.WhenAll(tasks);
+            if (verboseLog)
+            {
+                result.LogInfo($"Channel={channels[channelIndex]}; P={counts.P}; X={counts.X}; Y={counts.Y}; W={counts.W}; Z={counts.Z}; "
+                    + $"a={a:G17}; b={b:G17}; c={c:G17}; discriminant={b * b - 4 * a * c:G17}");
+            }
 
-        double a = 0.5 * (W + Z);
-        double b = 2 * X - P;
-        double c = Y - X;
-        double x;
-
-        if (a == 0)
-            x = c / b;
-        double discriminant = Math.Pow(b, 2) - (4 * a * c);
-
-        if (discriminant >= 0)
-        {
-            double rootpos = ((-1 * b) + Math.Sqrt(discriminant)) / (2 * a);
-            double rootneg = ((-1 * b) - Math.Sqrt(discriminant)) / (2 * a);
-
-            if (Math.Abs(rootpos) <= Math.Abs(rootneg))
-                x = rootpos;
+            if (double.IsFinite(value))
+            {
+                result.LogInfo($"Relative message volume at channel '{channel}': {value:G17}");
+            }
             else
-                x = rootneg;
+            {
+                string reason = counts.P == 0 ? "no sample pairs" : "the equation has no determined real estimate";
+                result.LogWarning($"SPA estimate for channel '{channel}' is unavailable: {reason}. The channel is excluded from the average.");
+            }
         }
-        else
-            x = c / b;
 
-        if (x == 0)
-            x = c / b;
-        return x;
+        // Неопределённые каналы сохраняются как NaN и не считаются при вычислении среднего
+        var availableValues = result.MessageRelativeVolumesByChannels.Values.Where(double.IsFinite).ToArray();
+
+        if (availableValues.Length == 0)
+            result.LogWarning("No channel has an available SPA estimate.");
+        else
+            result.MessageRelativeVolume = availableValues.Average();
+
+        result.LogInfo($"Average relative message volume = {result.MessageRelativeVolume:G17}; available channels={availableValues.Length}/{channels.Length}");
     }
+
+    private static void CountPair(PairCounts[] counts, int[] channels, ScPixel first, ScPixel second)
+    {
+        for (int channelIndex = 0; channelIndex < channels.Length; channelIndex++)
+        {
+            int u = first[channels[channelIndex]];
+            int v = second[channels[channelIndex]];
+            bool secondIsEven = v % 2 == 0;
+            ref var count = ref counts[channelIndex];
+
+            // W входит в Y, поэтому проверки отдельных категорий независимы
+            if (u / 2 == v / 2 && u != v)
+                count.W++;
+            if (u == v)
+                count.Z++;
+            if ((secondIsEven && u < v) || (!secondIsEven && u > v))
+                count.X++;
+            if ((secondIsEven && u > v) || (!secondIsEven && u < v))
+                count.Y++;
+            count.P++;
+        }
+    }
+
+    private static double CalculateMessageRelativeVolume(double a, double b, double c)
+    {
+        // При a = b = 0 уравнение не определяет оценку заполненности
+        if (a == 0)
+            return b == 0 ? double.NaN : -c / b;
+
+        double discriminant = b * b - 4 * a * c;
+
+        if (discriminant < 0)
+            return double.NaN;
+
+        if (discriminant == 0)
+            return -b / (2 * a);
+
+        double q = -0.5 * (b + Math.CopySign(Math.Sqrt(discriminant), b));
+        double first = q / a;
+        double second = c / q;
+        double estimate = Math.Abs(first) < Math.Abs(second) ? first : second;
+
+        return double.IsFinite(estimate) ? estimate : double.NaN;
+    }
+
+    private AnalysisSettings CaptureSettings()
+    {
+        var parameters = Params;
+
+        ArgumentNullException.ThrowIfNull(parameters);
+        parameters.Validate();
+
+        bool allAdjacentPairs = parameters.MethodVersion == SpaVersion.Original;
+        bool horizontal = !allAdjacentPairs || parameters.UseDoubleDirection || parameters.Direction == PairDirection.Horizontal;
+        bool vertical = !allAdjacentPairs || parameters.UseDoubleDirection || parameters.Direction == PairDirection.Vertical;
+        bool diagonal = allAdjacentPairs && !parameters.UseDoubleDirection && parameters.Direction == PairDirection.Diagonal;
+
+        return new AnalysisSettings(parameters.Image, parameters.Channels.ToArray(), allAdjacentPairs, horizontal, vertical, diagonal);
+    }
+
+    private sealed record AnalysisSettings(
+        ImageHandler Image, 
+        ImgChannel[] Channels,
+        bool AllAdjacentPairs, 
+        bool Horizontal, 
+        bool Vertical, 
+        bool Diagonal);
 }

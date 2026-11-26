@@ -37,7 +37,7 @@ public static class CommandLineParser
         try
         {
             var parseResult = rootCommand.Parse(args);
-            await parseResult.InvokeAsync();
+            return await parseResult.InvokeAsync();
         }
         catch (Exception ex)
         {
@@ -45,7 +45,6 @@ public static class CommandLineParser
             return 1;
         }
 
-        return 0;
     }
 
     private static async Task ExecuteSaCommandAsync(string[] filenames, bool chiMethodOptionValue, bool rsMethodOptionValue, bool kzhaMethodOptionValue, bool allMethodsOptionValue)
@@ -59,13 +58,16 @@ public static class CommandLineParser
         {
             var tasks = filenames.Select(f => new SteganalysisProcessor(f, chiMethodOptionValue, rsMethodOptionValue, kzhaMethodOptionValue, allMethodsOptionValue).ExecuteAsync());
             await Task.WhenAll(tasks);
-            ClearTemp();
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine("Ошибка выполнения команды:" + ex);
             CommonLogger.LogError("Error:" + ex);
-            throw; // пусть верх вернёт ненулевой код
+            throw;
+        }
+        finally
+        {
+            ClearTemp();
         }
 
         CommonLogger.LogInfo("Ending steganalysis");

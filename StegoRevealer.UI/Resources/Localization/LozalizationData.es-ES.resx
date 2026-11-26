@@ -436,8 +436,8 @@ Director científico: V. G. Sidorenko</value>
   <data name="Params.Spa.UseDoubleDirection" xml:space="preserve">
     <value>Usar doble pasada</value>
   </data>
-  <data name="Params.Fan.ComThreshold" xml:space="preserve">
-    <value>Umbral de distancia de Mahalanobis (centro de masa, COM)</value>
+  <data name="Params.Fan.LikelihoodRatioThreshold" xml:space="preserve">
+    <value>Umbral de la razón de verosimilitud</value>
   </data>
   <data name="Params.Kzha.AutoExtract" xml:space="preserve">
     <value>Extraer información automáticamente</value>
@@ -455,10 +455,10 @@ Director científico: V. G. Sidorenko</value>
     <value>Coeficientes disponibles</value>
   </data>
   <data name="Params.Zca.RatioThreshold" xml:space="preserve">
-    <value>Umbral de la tasa de compresión</value>
+    <value>Umbral de diferencia de compresión</value>
   </data>
   <data name="Params.Zca.OverallCompression" xml:space="preserve">
-    <value>Analizar completamente (todos los canales juntos)</value>
+    <value>Combinar canales dentro de cada bloque</value>
   </data>
   <data name="Params.Zca.CompressMethod.Title" xml:space="preserve">
     <value>Selección de método de compresión</value>
@@ -485,7 +485,7 @@ Director científico: V. G. Sidorenko</value>
     <value>ausente</value>
   </data>
   <data name="AnalyzerTab.Results.FanMethodEstimation" xml:space="preserve">
-    <value>Evaluación de la tasa de inserción por el método FAN (HCF-COM)</value>
+    <value>Resultado del estegoanálisis FAN (HCF-COM)</value>
   </data>
   <data name="AnalyzerTab.Results.HidingDetected" xml:space="preserve">
     <value>detectado</value>
@@ -639,5 +639,17 @@ Director científico: V. G. Sidorenko</value>
   </data>
   <data name="ApiLauncherTab.Config.Https" xml:space="preserve">
     <value>Usar HTTPS</value>
+  </data>
+  <data name="Params.Zca.AutomaticBlockSize" xml:space="preserve">
+    <value>Elegir el tamaño del bloque según la imagen</value>
+  </data>
+  <data name="Params.Fan.LikelihoodRatioTooltip" xml:space="preserve">
+    <value>Razón de verosimilitud de las características para imágenes con y sin datos ocultos. El umbral 1 corresponde a probabilidades a priori iguales; un umbral mayor reduce las detecciones. Decisión: ln Λ &gt; ln T. El valor predeterminado se calibra con imágenes limpias reservadas.</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequencies" xml:space="preserve">
+    <value>Normalizar las frecuencias esperadas</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequenciesTooltip" xml:space="preserve">
+    <value>Igualar la suma de las frecuencias esperadas a la de las observadas. Tiene en cuenta la proporción global de ceros y unos en la muestra actual.</value>
   </data>
 </root>

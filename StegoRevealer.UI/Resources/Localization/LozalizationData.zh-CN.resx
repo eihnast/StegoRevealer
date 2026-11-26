@@ -436,8 +436,8 @@
   <data name="Params.Spa.UseDoubleDirection" xml:space="preserve">
     <value>使用双遍历</value>
   </data>
-  <data name="Params.Fan.ComThreshold" xml:space="preserve">
-    <value>马氏距离阈值 (质心, COM)</value>
+  <data name="Params.Fan.LikelihoodRatioThreshold" xml:space="preserve">
+    <value>似然比阈值</value>
   </data>
   <data name="Params.Kzha.AutoExtract" xml:space="preserve">
     <value>自动提取信息</value>
@@ -455,10 +455,10 @@
     <value>可用的系数</value>
   </data>
   <data name="Params.Zca.RatioThreshold" xml:space="preserve">
-    <value>压缩比阈值</value>
+    <value>压缩率差值阈值</value>
   </data>
   <data name="Params.Zca.OverallCompression" xml:space="preserve">
-    <value>整体分析 (所有通道一起)</value>
+    <value>合并每个块内的通道</value>
   </data>
   <data name="Params.Zca.CompressMethod.Title" xml:space="preserve">
     <value>选择压缩方法</value>
@@ -485,7 +485,7 @@
     <value>无</value>
   </data>
   <data name="AnalyzerTab.Results.FanMethodEstimation" xml:space="preserve">
-    <value>基于FAN (HCF-COM) 方法的嵌入率评估</value>
+    <value>FAN (HCF-COM) 隐写分析结果</value>
   </data>
   <data name="AnalyzerTab.Results.HidingDetected" xml:space="preserve">
     <value>已检测</value>
@@ -639,5 +639,17 @@
   </data>
   <data name="ApiLauncherTab.Config.Https" xml:space="preserve">
     <value>使用 HTTPS</value>
+  </data>
+  <data name="Params.Zca.AutomaticBlockSize" xml:space="preserve">
+    <value>根据图像尺寸选择块大小</value>
+  </data>
+  <data name="Params.Fan.LikelihoodRatioTooltip" xml:space="preserve">
+    <value>含隐藏数据图像与原始图像的特征似然比。阈值为 1 时，两类的先验概率相等；阈值越大，检出数量越少。判定规则：ln Λ &gt; ln T。默认值使用独立保留的原始图像校准。</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequencies" xml:space="preserve">
+    <value>归一化期望频数</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequenciesTooltip" xml:space="preserve">
+    <value>使期望频数之和与观测频数之和一致，考虑当前样本中零和一的总体比例。</value>
   </data>
 </root>

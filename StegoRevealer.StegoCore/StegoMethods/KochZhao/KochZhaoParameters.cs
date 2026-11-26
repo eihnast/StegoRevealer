@@ -84,9 +84,7 @@ public class KochZhaoParameters : StegoMethodParams, IParams
     {
         get
         {
-            if (_toExtractBitLength <= 0)
-                _toExtractBitLength = GetAvailableBlocksNum();
-            return _toExtractBitLength;
+            return _toExtractBitLength > 0 ? _toExtractBitLength : GetAvailableBlocksNum();
         }
         set
         {
@@ -118,13 +116,25 @@ public class KochZhaoParameters : StegoMethodParams, IParams
     {
         get
         {
-            return new(_startBlocks);
+            var values = new StartValues();
+
+            foreach (var channel in Channels)
+                values[channel] = _startBlocks.HasValueForChannel(channel) ? _startBlocks[channel] : 0;
+
+            return values;
         }
         set
         {
             if (value.Length != Channels.Count)
                 throw new ArgumentException("Number of StartPixels is not equal Channels number");
-            _startBlocks = value;
+
+            foreach (var channel in Channels)
+            {
+                if (!value.HasValueForChannel(channel) || value[channel] < 0 || value[channel] > ImgBlocks.BlocksNum)
+                    throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
+            _startBlocks = new StartValues(value);
         }
     }
 
@@ -175,7 +185,7 @@ public class KochZhaoParameters : StegoMethodParams, IParams
     {
         if (dataBitLength is null)
             dataBitLength = DataBitLength;
-        return Convert.ToInt32(Math.Round((double)dataBitLength * _imgBlocks.BlocksNum, MidpointRounding.ToPositiveInfinity));
+        return Convert.ToInt32((long)dataBitLength.Value * BlockSize * BlockSize);
     }
 
 
@@ -195,12 +205,16 @@ public class KochZhaoParameters : StegoMethodParams, IParams
     /// </summary>
     public int GetAvailableBlocksNum()
     {
-        int allBlocksInChannelNum = _imgBlocks.BlocksInRow * _imgBlocks.BlocksInRow;
+        int allBlocksInChannelNum = _imgBlocks.BlocksNum;
 
         int blocksNum = 0;
         foreach (var channel in Channels)
         {
-            int startBlock = StartBlocks[channel];
+            int startBlock = Seed.HasValue ? 0 : StartBlocks[channel];
+
+            if (startBlock < 0 || startBlock > allBlocksInChannelNum)
+                throw new ArgumentOutOfRangeException(nameof(StartBlocks));
+
             blocksNum += (allBlocksInChannelNum - startBlock);
         }
 

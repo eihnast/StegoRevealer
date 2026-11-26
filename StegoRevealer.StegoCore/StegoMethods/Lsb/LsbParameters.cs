@@ -35,11 +35,11 @@ public class LsbParameters : StegoMethodParams, IParams
 
     /// <inheritdoc/>
     public override string Data
-    { 
-        get 
+    {
+        get
         {
-            return _data; 
-        } 
+            return _data;
+        }
         set
         {
             if (StegoOperation is StegoOperationType.Hiding)
@@ -66,9 +66,7 @@ public class LsbParameters : StegoMethodParams, IParams
     {
         get
         {
-            if (_toExtractBitLength <= 0)
-                _toExtractBitLength = GetUsedVolumeOverall() * LsbNum;
-            return _toExtractBitLength;
+            return _toExtractBitLength > 0 ? _toExtractBitLength : Convert.ToInt32((long)GetAvailableColorBytesNum() * LsbNum);
         }
         set
         {
@@ -77,7 +75,7 @@ public class LsbParameters : StegoMethodParams, IParams
     }
 
     /// <inheritdoc/>
-    public override int ToExtractColorBytesNum { get { return Math.Min(CalcRealContainerVolume(), GetNeededColorBytesNum(ToExtractBitLength)); } }
+    public override int ToExtractColorBytesNum { get { return Math.Min(GetAvailableColorBytesNum(), GetNeededColorBytesNum(ToExtractBitLength)); } }
 
 
     /// <inheritdoc/>
@@ -100,38 +98,55 @@ public class LsbParameters : StegoMethodParams, IParams
     {
         get
         {
-            return new(_startPixels);
+            var values = new StartValues();
+
+            foreach (var channel in Channels)
+                values[channel] = _startPixels.HasValueForChannel(channel) ? _startPixels[channel] : 0;
+
+            return values;
         }
         set
         {
             if (value.Length != Channels.Count)
                 throw new ArgumentException("Number of StartPixels is not equal Channels number");
-            _startPixels = value;
+
+            int pixelsNum = Image.Width * Image.Height;
+
+            foreach (var channel in Channels)
+            {
+                if (!value.HasValueForChannel(channel) || value[channel] < 0 || value[channel] > pixelsNum)
+                    throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
+            _startPixels = new StartValues(value);
             RepairStartPixels();
         }
     }
 
     /// <inheritdoc/>
     public override StartValues StartPoints
-    { 
+    {
         get { return StartPixels; }
-        set { StartPixels = value; } 
+        set { StartPixels = value; }
     }
 
 
     private int _lsbNum = 1;
-    
+
     /// <summary>
     /// Количество НЗБ (бит), используемых для скрытия
     /// </summary>
     public int LsbNum
-    { 
+    {
         get
         {
             return _lsbNum;
         }
         set
         {
+            if (value < 1 || value > 8)
+                throw new ArgumentOutOfRangeException(nameof(value), "LSB number must be from 1 to 8");
+
             _lsbNum = value;
             RepairStartPixels();
         }
@@ -144,9 +159,9 @@ public class LsbParameters : StegoMethodParams, IParams
     private static StartValues GetDefaultStartPixels()
     {
         return new StartValues(
-            ( ImgChannel.Red, 0 ),
-            ( ImgChannel.Green, 0 ),
-            ( ImgChannel.Blue, 0 )
+            (ImgChannel.Red, 0),
+            (ImgChannel.Green, 0),
+            (ImgChannel.Blue, 0)
         );
     }
 
@@ -169,34 +184,24 @@ public class LsbParameters : StegoMethodParams, IParams
         Data = "";
     }
 
-    /// <summary>
-    /// Метод учитывает количество активных каналов в списке задействованных для скрытия
-    /// </summary>
-    public int CalcRealContainerVolume()
+    /// <summary>Количество доступных цветовых байт с учётом стартовых индексов</summary>
+    public int GetAvailableColorBytesNum()
     {
-        var (w, h ,_) = Image.GetImgSizes();
-        return w * h * Channels.Count * LsbNum;  // Возвращает количество пикселей
-    }
+        int pixelsNum = Image.Width * Image.Height;
+        long available = 0;
+        var starts = StartPixels;
 
-    /// <summary>
-    /// Возвращает число пикселей, задействованных в скрытии или извлечении с учётом стартовых пикселей
-    /// </summary>
-    private int GetUsedVolumeOverall()
-    {
-        var containerVolume = CalcRealContainerVolume();
-        var oneChannelVolume = containerVolume / Channels.Count;
-        return GetUsedVolumes(oneChannelVolume).Sum();  // Возвращает количество пикселей
-    }
+        foreach (var channel in Channels)
+        {
+            int start = Seed.HasValue ? 0 : starts[channel];
 
-    /// <summary>
-    /// Возвращает объём занятого места в каждом канале при текущем выборе стартовых пикселей
-    /// </summary>
-    private int[] GetUsedVolumes(int oneChannelVolume)
-    {
-        var usedVolumes = new int[Channels.Count];
-        for (int i = 0; i < Channels.Count; i++)
-            usedVolumes[i] = oneChannelVolume - (_startPixels[i] + 1) * LsbNum;
-        return usedVolumes;  // Возвращает количества пикселей
+            if (start < 0 || start > pixelsNum)
+                throw new ArgumentOutOfRangeException(nameof(StartPixels));
+
+            available += pixelsNum - start;
+        }
+
+        return Convert.ToInt32(available);
     }
 
     // Количество цветовых байт, которое необходимо для сокрытия (извлечения) всей информации (с учётом числа НЗБ)
@@ -205,7 +210,8 @@ public class LsbParameters : StegoMethodParams, IParams
     {
         if (dataBitLength is null)
             dataBitLength = DataBitLength;
-        return Convert.ToInt32(Math.Round((double)dataBitLength / LsbNum, MidpointRounding.ToPositiveInfinity));
+
+        return Convert.ToInt32(((long)dataBitLength.Value + LsbNum - 1) / LsbNum);
     }
 
     /// <summary>
@@ -213,58 +219,32 @@ public class LsbParameters : StegoMethodParams, IParams
     /// </summary>
     private void RepairStartPixels()
     {
-        if (StegoOperation is StegoOperationType.Extracting || Data is null || Data.Length <= 0)  // Если это параметры извлечения, данных нет
+        if (StegoOperation is StegoOperationType.Extracting || Data.Length == 0 || Channels.Count == 0 || Seed.HasValue)
             return;
 
-        // Длина данных, делённая на число используемых НЗБ
-        // Т.о. дальше работаем с числом необходимых для скрытия пикселей с учётом количества скрываемых бит на пиксель
-        int tempDataNum = GetNeededColorBytesNum();
+        int neededBytes = GetNeededColorBytesNum();
+        int allBytes = Convert.ToInt32((long)Image.Width * Image.Height * Channels.Count);
 
-        var allVolume = CalcRealContainerVolume();  // Объём в пикселях (без учёта числа НЗБ)
-        if (tempDataNum > allVolume)  // Сдвигаем в 0, если объём данных не меньше всего контейнера
+        if (neededBytes >= allBytes)
         {
             _startPixels = StartValues.GetZeroStartValues(Channels);
             return;
         }
 
-        // Вычисление заполняемого места при текущем выборе стартовых пикселей
-        var oneChannelVolume = allVolume / Channels.Count;
-        var usedVolumes = GetUsedVolumes(oneChannelVolume);
-
-        int volumesDifference = DataBitLength - usedVolumes.Sum();
-        if (volumesDifference > 0)  // При текущих стартовых индексах все данные не поместятся
+        int missingBytes = neededBytes - GetAvailableColorBytesNum();
+        while (missingBytes > 0)
         {
-            int k = 0;
-            int i = 0;
-
-            // Сдвигаем поканально значения стартовых пикселей, чтобы могли поместиться все данные
-            while (i < volumesDifference)
+            foreach (var channel in Channels)
             {
-                if (_startPixels[k] > 0)  // Если стартовый пиксель не сдвинут максимально - сдвигаем на 1
+                if (missingBytes == 0)
+                    break;
+
+                if (_startPixels.HasValueForChannel(channel) && _startPixels[channel] > 0)
                 {
-                    _startPixels[k]--;
-                    i++;
+                    _startPixels[channel]--;
+                    missingBytes--;
                 }
-
-                k++;
-                if (k >= _startPixels.Length)  // Переходим снова к первому каналу (сдвиг чересканальный)
-                    k = 0;
             }
         }
-
-        // Финальная проверка
-        bool isError = false;
-        foreach (var channel in Channels)
-        {
-            if (_startPixels[channel] < 0)
-            {
-                isError = true;
-                break;
-            }
-        }
-        if (!isError && GetUsedVolumes(oneChannelVolume).Sum() < tempDataNum)
-            isError = true;
-        if (isError)
-            throw new CalculationException("There is no able to define correct start pixels values");
     }
 }

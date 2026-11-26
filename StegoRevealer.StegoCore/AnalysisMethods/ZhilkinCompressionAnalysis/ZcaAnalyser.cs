@@ -1,30 +1,22 @@
 ﻿using System.Diagnostics;
 using System.IO.Compression;
-using SkiaSharp;
 using SharpCompress.Compressors.BZip2;
-using StegoRevealer.StegoCore.CommonLib.ScTypes;
+using StegoRevealer.StegoCore.CommonLib;
 using StegoRevealer.StegoCore.ImageHandlerLib;
 using StegoRevealer.StegoCore.ImageHandlerLib.Blocks;
 
 namespace StegoRevealer.StegoCore.AnalysisMethods.ZhilkinCompressionAnalysis;
 
+/*
+ * Жилкин, М. Ю. Метод выявления скрытой информации, базирующийся на сжатии данных 
+ * / М. Ю. Жилкин, Н. А. Меленцова, Б. Я. Рябко // Вычислительные технологии. – 2007. – Т. 12. – С. 26–31.
+ * http://www.ict.nsc.ru/jct/annotation/1123
+ */
 public class ZcaAnalyser
 {
     private const string MethodName = "ZCA (Zhilkin Compression Analysis)";
 
-    private static readonly object _lock = new object();
-
-    /// <summary>
-    /// Параметры метода
-    /// </summary>
     public ZcaParameters Params { get; set; }
-
-    /// <summary>
-    /// Внутренний метод-прослойка для записи в лог
-    /// </summary>
-    private Action<string>? _writeToLog = null;
-
-    private bool _verboseLog = false;
 
     public ZcaAnalyser(ImageHandler image)
     {
@@ -33,293 +25,231 @@ public class ZcaAnalyser
 
     public ZcaAnalyser(ZcaParameters parameters)
     {
+        ArgumentNullException.ThrowIfNull(parameters);
         Params = parameters;
     }
 
-
-    /// <summary>
-    /// Запуск стегоанализа
-    /// </summary>
-    /// <param name="verboseLog">Вести подробный лог</param>
     public ZcaResult Analyse(bool verboseLog = false)
     {
-        _verboseLog = verboseLog;
         var timer = Stopwatch.StartNew();
-
         var result = new ZcaResult();
-        _writeToLog = result.LogInfo;
 
-        _writeToLog($"Started steganalysis by method '{MethodName}' for image '{Params.Image.ImgName}'");
+        result.LogInfo($"Started steganalysis by method '{MethodName}'");
 
         try
         {
-            AnalyseInner(result).Wait();
+            var settings = CaptureSettings();
+            using var session = AnalysisSession.Enter(settings.Blocks.Image);
+            AnalyseInner(result, settings, verboseLog);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
             result.LogError($"Fatal error while executing '{MethodName}': [{ex.GetType().Name}] {ex.Message}");
             result.MethodSuccessful = false;
         }
+        finally
+        {
+            timer.Stop();
+            result.ElapsedTime = timer.ElapsedMilliseconds;
+        }
 
-        timer.Stop();
-        _writeToLog($"Steganalysis by method '{MethodName}' ended for {timer.ElapsedMilliseconds} ms");
-
-        result.ElapsedTime = timer.ElapsedMilliseconds;
+        result.LogInfo($"Steganalysis by method '{MethodName}' ended for {result.ElapsedTime} ms");
         return result;
     }
 
-    public async Task AnalyseInner(ZcaResult result)
+    private void AnalyseInner(ZcaResult result, AnalysisSettings settings, bool verboseLog)
     {
-        if (Params.UseOverallCompression)
+        result.IsHidedByChannels.Clear();
+        result.IsHidingDetected = false;
+
+        var blocks = settings.Blocks;
+        var seedGenerator = settings.Seed.HasValue ? new Random(settings.Seed.Value) : null;
+
+        result.LogInfo($"Image='{blocks.Image.ImgName}'; block={blocks.BlockWidth}x{blocks.BlockHeight}; "
+            + $"channels={string.Join(",", settings.Channels)}; combine={settings.CombineChannels}; "
+            + $"compression={settings.CompressionAlgorithm}; threshold={settings.Threshold:G17}; seed={settings.Seed?.ToString() ?? "automatic"}");
+
+        if (settings.CombineChannels)
         {
-            var analyzeTask = Task.Run(() => SingleAnalyze(null, _verboseLog));
-            var isHided = analyzeTask.Result;
-            result.IsHidingDetected = isHided;
+            result.IsHidingDetected = AnalyseBlocks(settings, channel: null, seedGenerator, verboseLog, result.LogInfo);
         }
         else
         {
-            var tasks = new List<Task>();
-            foreach (var channel in Params.Channels)
+            foreach (var channel in settings.Channels)
+                result.IsHidedByChannels[channel] = AnalyseBlocks(settings, channel, seedGenerator, verboseLog, result.LogInfo);
+
+            int detectedChannels = result.IsHidedByChannels.Values.Count(detected => detected);
+            result.IsHidingDetected = detectedChannels > settings.Channels.Length / 2;
+        }
+    }
+
+    private static bool AnalyseBlocks(
+        AnalysisSettings settings, 
+        ImgChannel? channel, 
+        Random? seedGenerator,
+        bool verboseLog, 
+        Action<string>? writeToLog)
+    {
+        var blocks = settings.Blocks;
+        var imar = blocks.Image.ImgArray;
+
+        ImgChannel[] channels = channel.HasValue ? [channel.Value] : settings.Channels;
+
+        int blockLength = checked(blocks.BlockWidth * blocks.BlockHeight * channels.Length);
+        string[]? blockLogs = verboseLog && writeToLog is not null ? new string[blocks.BlocksNum] : null;
+
+        int[]? blockSeeds = null;
+        if (seedGenerator is not null)
+        {
+            blockSeeds = new int[blocks.BlocksNum];
+            var cancellationToken = AnalysisSession.CancellationToken;
+
+            for (int index = 0; index < blockSeeds.Length; index++)
             {
-                tasks.Add(Task.Run(() =>
+                cancellationToken.ThrowIfCancellationRequested();
+                blockSeeds[index] = seedGenerator.Next();
+            }
+        }
+
+        var parts = AnalysisParallel.ExecuteInParts(blocks.BlocksNum, (start, end) =>
+        {
+            var original = new byte[blockLength];
+            var shuffled = new byte[blockLength];
+
+            using var compressed = new MemoryStream();
+            int suspiciousBlocks = 0;
+
+            for (int index = start; index < end; index++)
+            {
+                AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+                var block = blocks[index / blocks.BlocksInRow, index % blocks.BlocksInRow];
+
+                var randomizer = blockSeeds is null ? Random.Shared : new Random(blockSeeds[index]);
+                int linearIndex = 0;
+
+                // Собираем массив байт пикселей (и сразу с рандомизированными НЗБ)
+                for (int y = block.Lt.Y; y <= block.Rd.Y; y++)
                 {
-                    var isHided = SingleAnalyze(channel, _verboseLog);
-                    lock (_lock)
+                    for (int x = block.Lt.X; x <= block.Rd.X; x++)
                     {
-                        result.IsHidedByChannels[channel] = isHided;
-                        _writeToLog?.Invoke($"Is hided in channel '{channel}': {isHided}");
+                        var pixel = imar[y, x];
+
+                        foreach (var currentChannel in channels)
+                        {
+                            byte value = pixel[(int)currentChannel];
+
+                            int currentLsb = value % 2;
+                            int newLsb = randomizer.Next(2);
+
+                            original[linearIndex] = value;
+                            shuffled[linearIndex] = (byte)(value - currentLsb + newLsb);
+                            linearIndex++;
+                        }
                     }
-                }));
+                }
+
+                // Размеры после сжатия обоих массивов блоков
+                long originalLength = GetCompressedLength(original, settings.CompressionAlgorithm, compressed);
+                long randomizedLength = GetCompressedLength(shuffled, settings.CompressionAlgorithm, compressed);
+
+                // Разница коэффициентов сжатия блоков и сравнение с порогом
+                double difference = Math.Abs((double)(originalLength - randomizedLength) / blockLength);
+                bool suspicious = difference <= settings.Threshold;
+
+                if (suspicious)
+                    suspiciousBlocks++;
+
+                if (blockLogs is not null)
+                {
+                    blockLogs[index] = $"Block={index}; y={block.Lt.Y}; x={block.Lt.X}; bytes={blockLength}; "
+                        + $"original={originalLength}; randomized={randomizedLength}; delta={difference:G17}; suspicious={suspicious}";
+                }
             }
-            await Task.WhenAll(tasks);
 
-            result.IsHidingDetected = result.IsHidedByChannels.Values.Count(v => v is true) > Params.Channels.Count / 2;
-        }
+            return suspiciousBlocks;
+        }, minPartSize: 4);
 
-        _writeToLog?.Invoke($"Hiding is {(result.IsHidingDetected ? "" : "not")} detected");
+        if (blockLogs is not null)
+            foreach (string message in blockLogs)
+                writeToLog?.Invoke(message);
+
+        int suspiciousCount = parts.Sum();
+
+        writeToLog?.Invoke($"Channel={channel?.ToString() ?? "combined"}; blocks={blocks.BlocksNum}; suspicious={suspiciousCount}");
+        return suspiciousCount > blocks.BlocksNum / 2;
     }
 
-    public bool SingleAnalyze(ImgChannel? channel = null, bool verboseLog = false)
+    private AnalysisSettings CaptureSettings()
     {
-        var traversalOptions = Params.GetTraversalOptions();
-        traversalOptions.Channels = Params.UseOverallCompression || channel is null ? Params.Channels : [channel.Value];
-        var iterator = BlocksTraverseHelper.GetForLinearAccessBlocksIndexes(Params.ImgBlocks, traversalOptions);
+        var parameters = Params;
 
-        int blockNum = 0;  // d
-        int ltThresholdBlocks = 0;
+        ArgumentNullException.ThrowIfNull(parameters);
+        parameters.Validate();
 
-        Parallel.ForEach(
-            source: iterator, 
-            localInit: () => (blocks: 0, lt: 0),
-            body: (block, state, local) =>
+        return new AnalysisSettings(
+            parameters.ImgBlocks, 
+            parameters.Channels.ToArray(),
+            parameters.CompressionDifferenceThreshold, 
+            parameters.CombineChannels,
+            parameters.CompressingAlgorithm, 
+            parameters.RandomSeed);
+    }
+
+    private sealed record AnalysisSettings(
+        ImageBlocks Blocks, 
+        ImgChannel[] Channels, 
+        double Threshold, 
+        bool CombineChannels, 
+        CompressingAlgorithm CompressionAlgorithm, 
+        int? Seed);
+
+    internal static long GetCompressedLength(ReadOnlySpan<byte> data, CompressingAlgorithm algorithm, MemoryStream? reusable = null)
+    {
+        var output = reusable ?? new MemoryStream();
+
+        try
+        {
+            output.SetLength(0);
+            output.Position = 0;
+
+            switch (algorithm)
             {
-                var blockCoords = Params.ImgBlocks[block.Y, block.X];
-
-                SKBitmap? blockBitmap = null, shuffledBlockBitmap = null;
-                ScPixel[,]? shuffledBlock = null;
-
-                Parallel.Invoke(
-                    () =>
+                case CompressingAlgorithm.ZIP:
+                    using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
                     {
-                        blockBitmap = CreateBlockBitmap(blockCoords, Params.UseOverallCompression ? null : channel);
-                    },
-                    () =>
-                    {
-                        shuffledBlock = ShuffleBlockLsb(blockCoords, Params.UseOverallCompression ? null : channel);
-                        shuffledBlockBitmap = shuffledBlock is null ? null : CreateBlockBitmap(shuffledBlock, channel);
+                        var entry = zip.CreateEntry("image");
+                        entry.LastWriteTime = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+                        using var stream = entry.Open();
+                        stream.Write(data);
                     }
-                );
-
-                try
-                {
-                    double fX = 0.0, fY = 0.0;  // Коэффициенты сжатия блоков f(X, n)
-                    if (blockBitmap is not null && shuffledBlockBitmap is not null)
+                    break;
+                case CompressingAlgorithm.GZIP:
+                    using (var gzip = new GZipStream(output, CompressionMode.Compress, leaveOpen: true))
                     {
-                        Parallel.Invoke(
-                            () => fX = GetCompressionRatio(blockBitmap),
-                            () => fY = GetCompressionRatio(shuffledBlockBitmap)
-                        );
+                        gzip.Write(data);
                     }
-                    else
-                        _writeToLog?.Invoke($"In channel '{channel}' for block {blockNum} blockBitmap or shuffledBlockBitmap is null");
-
-                    double delta = Math.Abs(fX - fY);
-                    local.blocks++;
-                    if (delta <= Params.RatioThreshold)
-                        local.lt++;
-                }
-                finally
-                {
-                    blockBitmap?.Dispose();
-                    shuffledBlockBitmap?.Dispose();
-                }
-
-                return local;
-            },
-            localFinally: local =>
-            {
-                Interlocked.Add(ref blockNum, local.blocks);
-                Interlocked.Add(ref ltThresholdBlocks, local.lt);
+                    break;
+                case CompressingAlgorithm.BZIP2:
+                    using (var bzip = BZip2Stream.Create(output, SharpCompress.Compressors.CompressionMode.Compress, decompressConcatenated: false, leaveOpen: true))
+                    {
+                        bzip.Write(data);
+                    }
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(algorithm));
             }
-        );
-
-        int halfBlocksNum = blockNum / 2;
-        bool isHidingDetected = ltThresholdBlocks > halfBlocksNum;
-
-        _writeToLog?.Invoke($"ZCA method results {(channel is not null || !Params.UseOverallCompression ? $"in channel '{channel}'" : "")}: " +
-            $"blocks number = {blockNum}; blocks with compressing ratio less than threshold ('{Params.RatioThreshold}') = {ltThresholdBlocks}" +
-            $"{(isHidingDetected ? ">" : "<")} {halfBlocksNum} => hiding is {(isHidingDetected ? "" : "not")} detected");
-
-        return isHidingDetected;
-    }
-
-    // При передаче channel == null сохраняются данные по всем каналам
-    private SKBitmap CreateBlockBitmap(BlockCoords blockCoords, ImgChannel? channel = null)
-    {
-        int height = blockCoords.Rd.Y - blockCoords.Lt.Y + 1;
-        int width = blockCoords.Rd.X - blockCoords.Lt.X + 1;
-
-        var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
-
-        unsafe
-        {
-            IntPtr ptr = bitmap.GetPixels();
-            byte* pixels = (byte*)ptr;
-
-            for (int y = blockCoords.Lt.Y; y <= blockCoords.Rd.Y; y++)
-            {
-                for (int x = blockCoords.Lt.X; x <= blockCoords.Rd.X; x++)
-                {
-                    ScPixel px = Params.Image.ImgArray[y, x];
-                    int offset = ((y - blockCoords.Lt.Y) * width + (x - blockCoords.Lt.X)) * 4;  // 4 байта на пиксель (BGRA)
-
-                    pixels[offset + 0] = (channel is null || channel == ImgChannel.Blue) ? px.Blue : (byte)0;
-                    pixels[offset + 1] = (channel is null || channel == ImgChannel.Green) ? px.Green : (byte)0;
-                    pixels[offset + 2] = (channel is null || channel == ImgChannel.Red) ? px.Red : (byte)0;
-                    pixels[offset + 3] = px.Alpha;
-                }
-            }
+            return output.Length;
         }
-
-        return bitmap;
-    }
-
-    // При передаче channel == null сохраняются данные по всем каналам
-    private static SKBitmap CreateBlockBitmap(ScPixel[,] block, ImgChannel? channel = null)
-    {
-        int height = block.GetLength(0);
-        int width = block.GetLength(1);
-
-        var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
-
-        unsafe
+        finally
         {
-            IntPtr ptr = bitmap.GetPixels();
-            byte* pixels = (byte*)ptr;
-
-            for (int y = 0; y < height; y++)
-            {
-                for (int x = 0; x < width; x++)
-                {
-                    ScPixel px = block[y, x];
-                    int offset = (y * width + x) * 4; // 4 байта на пиксель (BGRA)
-
-                    pixels[offset + 0] = (channel is null || channel == ImgChannel.Blue) ? px.Blue : (byte)0;
-                    pixels[offset + 1] = (channel is null || channel == ImgChannel.Green) ? px.Green : (byte)0;
-                    pixels[offset + 2] = (channel is null || channel == ImgChannel.Red) ? px.Red : (byte)0;
-                    pixels[offset + 3] = px.Alpha;
-                }
-            }
+            if (reusable is null)
+                output.Dispose();
         }
-
-        return bitmap;
-    }
-
-    private static SKColor MapToSKColor(ScPixel pixel, ImgChannel? channel = null) =>
-        new SKColor(red: (channel is null or ImgChannel.Red ? pixel.Red : (byte)0),
-                    green: (channel is null or ImgChannel.Green ? pixel.Green : (byte)0),
-                    blue: (channel is null or ImgChannel.Blue ? pixel.Blue : (byte)0));
-
-    private static readonly ThreadLocal<Random> _rnd = new(() => new Random(unchecked(Environment.TickCount * 31 + Thread.CurrentThread.ManagedThreadId)));
-
-    private ScPixel[,] ShuffleBlockLsb(BlockCoords blockCoords, ImgChannel? channel = null)
-    {
-        var imar = Params.Image.ImgArray;
-
-        int height = blockCoords.Rd.Y - blockCoords.Lt.Y + 1;
-        int width = blockCoords.Rd.X - blockCoords.Lt.X + 1;
-
-        var rnd = _rnd.Value!;
-        var channels = channel is null ? Params.Channels : new UniqueList<ImgChannel> { channel.Value };
-
-        var shuffledBlock = new ScPixel[height, width];
-        for (int y = 0; y < height; y++)
-        {
-            for (int x = 0; x < width; x++)
-            {
-                var pixel = new ScPixel(0, 0, 0);
-                foreach (var ch in channels)
-                {
-                    var value = imar[blockCoords.Lt.Y + y, blockCoords.Lt.X + x][(int)ch];
-                    if (rnd.Next(2) == 1)
-                        value ^= 0b0000_0001; // Invert LSB
-                    pixel[(int)ch] = value;
-                }
-                shuffledBlock[y, x] = pixel;
-            }
-        }
-
-        return shuffledBlock;
-    }
-
-    private double GetCompressionRatio(SKBitmap bitmap)
-    {
-        SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
-        byte[] raw = data.ToArray();
-
-        long compressedLength = GetCompressedLength(raw, Params.CompressingAlgorithm);
-        double ratio = (double)compressedLength / raw.Length;
-
-        data.Dispose();
-        return ratio;
-    }
-
-    private static long GetCompressedLength(byte[] data, CompressingAlgorithm algo)
-    {
-        long length = 0;
-        var compressedStream = new MemoryStream();
-
-        switch (algo)
-        {
-            case CompressingAlgorithm.ZIP:
-                var zip = new ZipArchive(compressedStream, ZipArchiveMode.Create, true);
-                var entry = zip.CreateEntry("image");
-                var entryStream = entry.Open();
-                entryStream.Write(data, 0, data.Length);
-                entryStream.Flush();
-                length = compressedStream.Length;
-                entryStream.Close();
-                zip.Dispose();
-                break;
-            case CompressingAlgorithm.GZIP:
-                var gzip = new GZipStream(compressedStream, CompressionMode.Compress);
-                gzip.Write(data, 0, data.Length);
-                gzip.Flush();
-                length = compressedStream.Length;
-                gzip.Close();
-                gzip.Dispose();
-                break;
-            case CompressingAlgorithm.BZIP2:
-                var bzip2 = BZip2Stream.Create(compressedStream, SharpCompress.Compressors.CompressionMode.Compress, true);
-                bzip2.Write(data, 0, data.Length);
-                bzip2.Flush();
-                length = compressedStream.Length;
-                bzip2.Close();
-                bzip2.Dispose();
-                break;
-        }
-        compressedStream.Close();
-
-        return length;
     }
 }

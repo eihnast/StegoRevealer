@@ -7,7 +7,7 @@ public static class ModelsMapper
         return new DecisionModel_ComplexSa.ModelInput
         {
             ChiSqrHorizontalRelativeVolume = (float)saResult.ChiSquareHorizontalVolume,
-            ChiSqrVerticalRelativeVolume = (float)saResult.ChiSquareHorizontalVolume,
+            ChiSqrVerticalRelativeVolume = (float)saResult.ChiSquareVerticalVolume,
             RsRelativeVolume = (float)saResult.RsVolume,
             KzhaHorizontalThreshold = (float)saResult.KzhaHorizontalThreshold,
             KzhaHorizontalBitsVolume = (float)saResult.KzhaHorizontalMessageBitVolume,

@@ -38,6 +38,7 @@
 
 	<ItemGroup>
 	  <None Remove="AnalysisMethods\FanAnalysis\FanComsTrainingSet.msgpack" />
+	  <None Remove="AnalysisMethods\FanAnalysis\FanTrainingMetadata.json" />
 	  <None Remove="Assets\AppCoreIcon.ico" />
 	</ItemGroup>
 
@@ -47,6 +48,7 @@
 
 	<ItemGroup>
 	  <EmbeddedResource Include="AnalysisMethods\FanAnalysis\FanComsTrainingSet.msgpack" />
+	  <EmbeddedResource Include="AnalysisMethods\FanAnalysis\FanTrainingMetadata.json" />
 	</ItemGroup>
 
 	<ItemGroup>
