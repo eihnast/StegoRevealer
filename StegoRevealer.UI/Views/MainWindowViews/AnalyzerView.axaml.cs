@@ -157,17 +157,10 @@ public partial class AnalyzerView : UserControl
         // FAN
         if (IsMethodStateExecuted(results.MethodFanState))
         {
-            string fanHidingDetectedText = results.IsFanHidingDetected ? _vm.L["AnalyzerTab.Results.HidingDetected"] : _vm.L["AnalyzerTab.Results.HidingNotDetected"];
-
-            if (results.FanDecisionScore is not null)
-                fanHidingDetectedText += $" (ln Λ = {Math.Round(results.FanDecisionScore.Value, 3)})";
-
-            if (results.FanMahalanobisDistance is not null)
-                fanHidingDetectedText += $" (d = {Math.Round(results.FanMahalanobisDistance.Value, 3)})";
-
-            var fanHidingDetectedTextBrush = results.IsFanHidingDetected ? BadTextBrush : GoodTextBrush;
-            FanResultValue.Foreground = fanHidingDetectedTextBrush;
-            FanResultValue.Text = fanHidingDetectedText;
+            FanResultValue.Foreground = results.IsFanHidingDetected ? BadTextBrush : GoodTextBrush;
+            FanResultValue.Text = results.IsFanHidingDetected
+                ? _vm.L["AnalyzerTab.Results.HidingDetected"]
+                : _vm.L["AnalyzerTab.Results.HidingNotDetected"];
         }
         else if (results.MethodFanState is SaMethodExecutionState.FatalError)
             SetErroredResult(FanResultValue, results.FanErrors);

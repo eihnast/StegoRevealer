@@ -770,9 +770,10 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.ChiSqrValue) + GetResultStringByState(CurrentResults.MethodChiSqrState, CurrentResults.ChiSqrMessageRelativeVolume));
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.RsValue) + GetResultStringByState(CurrentResults.MethodRsState, CurrentResults.RsMessageRelativeVolume));
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.SpaValue) + GetResultStringByState(CurrentResults.MethodSpaState, CurrentResults.SpaMessageRelativeVolume));
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.FanValue) + GetResultStringByState(CurrentResults.MethodFanState, CurrentResults.IsFanHidingDetected)
-            + (CurrentResults.FanDecisionScore is not null ? $" (ln Λ = {Math.Round(CurrentResults.FanDecisionScore.Value, 3)})" : "")
-            + (CurrentResults.FanMahalanobisDistance is not null ? $" (d = {Math.Round(CurrentResults.FanMahalanobisDistance.Value, 3)})" : ""));
+        string fanResult = CurrentResults.MethodFanState == SaMethodExecutionState.NotExecuted
+            ? Constants.ResultsDefaults.NotAnalyzed
+            : GetResultStringByState(CurrentResults.MethodFanState, CurrentResults.IsFanHidingDetected);
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.FanValue) + fanResult);
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.ZcaValue) + GetResultStringByState(CurrentResults.MethodZcaState, CurrentResults.IsZcaHidingDetected));
 
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaDetection) + GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaSuspiciousIntervalIsFound));
