@@ -455,3 +455,4 @@ $RECYCLE.BIN/
 
 .sonarqube/*
 /cs_source_packer.exe
+/*.md
