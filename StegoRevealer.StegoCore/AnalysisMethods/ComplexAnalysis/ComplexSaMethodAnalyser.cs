@@ -114,8 +114,7 @@ public class ComplexSaMethodAnalyser
             !result.KzhaVerticalResult.MethodSuccessful || !result.StatmResult.MethodSuccessful)
             throw new InvalidOperationException("One of analysis methods failed, a decision cannot be calculated");
 
-        if (!double.IsFinite(result.ChiSquareHorizontalResult.MessageRelativeVolume) ||
-            !double.IsFinite(result.ChiSquareVerticalResult.MessageRelativeVolume))
+        if (!result.ChiSquareHorizontalResult.HasVolumeEstimate || !result.ChiSquareVerticalResult.HasVolumeEstimate)
             throw new InvalidOperationException("Insufficient data for a CSA volume estimate; a complex decision cannot be calculated");
 
         return Task.CompletedTask;

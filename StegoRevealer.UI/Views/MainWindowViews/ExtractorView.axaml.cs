@@ -95,13 +95,10 @@ public partial class ExtractorView : UserControl
                 return;
 
             // Вывод результатов на форму
-            ExtractedMessage.Text = CommonTools.FilterBadSymbols(results.ExtractedMessage);
-            Dispatcher.UIThread.Post(() => { ExtractedMessage.UpdateLayout(); });
+            ExtractedMessage.Text = results.ExtractedMessage;
 
             // Затрачено времени
             ElapsedTimeValue.Text = results.ElapsedTime.ToString() + " " + _vm.L["Common.Ms"];
-
-            // ExtractedMessage.ScrollToTop();
         }
     }
 

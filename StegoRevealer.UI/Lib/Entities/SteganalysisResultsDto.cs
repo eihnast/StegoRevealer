@@ -20,7 +20,7 @@ public class SteganalysisResultsDto
 {
     // CSA
     public SaMethodExecutionState MethodChiSqrState { get; private set; } = SaMethodExecutionState.NotExecuted;
-    public double ChiSqrMessageRelativeVolume { get; private set; } = 0.0;
+    public double? ChiSqrMessageRelativeVolume { get; private set; }
     public List<string> ChiSqrErrors { get; private set; } = new();
 
     // RS
@@ -88,7 +88,7 @@ public class SteganalysisResultsDto
         if (chiRes is not null)
         {
             MethodChiSqrState = GetMethodState(chiRes);
-            ChiSqrMessageRelativeVolume = chiRes.MessageRelativeVolume;
+            ChiSqrMessageRelativeVolume = chiRes.VolumeEstimate;
             ChiSqrErrors = GetErrorsEntries(chiRes);
         }
 

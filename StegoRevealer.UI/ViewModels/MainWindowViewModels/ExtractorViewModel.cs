@@ -494,6 +494,10 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
     /// </summary>
     public async Task TrySaveExtractedText()
     {
+        string? extractedText = CurrentResults?.ExtractedMessage;
+        if (string.IsNullOrEmpty(extractedText))
+            return;
+
         var topLevel = TopLevel.GetTopLevel(_mainWindowViewModel.MainWindow);
         if (topLevel is null)
             return;
@@ -509,11 +513,11 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
             SuggestedFileName = (CurrentImage?.ImgName ?? string.Empty) + "_extracted"
         });
 
-        if (file is not null && !string.IsNullOrEmpty(CurrentResults?.ExtractedMessage))
+        if (file is not null)
         {
             await using var stream = await file.OpenWriteAsync();
             using var streamWriter = new StreamWriter(stream);
-            await streamWriter.WriteLineAsync(CurrentResults.ExtractedMessage);
+            await streamWriter.WriteAsync(extractedText);
 
             CommonLogger.LogInfo($"Saved file with raw extracted text: '{file.Path.LocalPath}'");
         }

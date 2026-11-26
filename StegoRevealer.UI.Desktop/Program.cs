@@ -1,8 +1,10 @@
 ﻿using Avalonia;
+using Avalonia.Media;
 using ReactiveUI.Avalonia;
 using StegoRevealer.Common;
 using StegoRevealer.Common.ConsoleInterface;
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using ALogger = Avalonia.Logging;
 
@@ -16,37 +18,41 @@ public static class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        bool isWindows = Environment.OSVersion.Platform is PlatformID.Win32NT;
-        if (isWindows)
-            Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.High;
-
+        bool isWindows = OperatingSystem.IsWindows();
         AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
-
         CommonLogger.LogInfo("Starting Stego Revealer App");
 
-        // Запуск в режиме интерфейса командной строки
         if (args.Length > 0)
         {
-            if (isWindows)
+            try
             {
-                WinConsole.ConnectConsole();
-                Console.WriteLine();
+                if (isWindows)
+                    WinConsole.ConnectConsole();
+                Environment.ExitCode = CommandLineParser.HandleCommand(args).GetAwaiter().GetResult();
             }
-            
-            CommonLogger.LogInfo($"Started with command line args: {string.Join(", ", args)}");
-            var exitCode = CommandLineParser.HandleCommand(args).GetAwaiter().GetResult();
-
-            if (isWindows)
+            finally
             {
-                Console.Out.Flush();
-                Console.Error.Flush();
-                Console.WriteLine();
-
-                WinConsole.DetachConsole();
+                if (isWindows)
+                {
+                    Console.Out.Flush();
+                    Console.Error.Flush();
+                    WinConsole.DetachConsole();
+                }
             }
-
-            Environment.Exit(exitCode);
             return;
+        }
+
+        if (isWindows)
+        {
+            try
+            {
+                using var process = Process.GetCurrentProcess();
+                process.PriorityClass = ProcessPriorityClass.High;
+            }
+            catch (Win32Exception ex)
+            {
+                CommonLogger.LogWarning($"Не удалось повысить приоритет процесса: {ex.Message}");
+            }
         }
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
@@ -70,7 +76,8 @@ public static class Program
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()
-        => AppBuilder.Configure<App>()
+    {
+        var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .WithInterFont()
             .LogToTrace(ALogger.LogEventLevel.Debug)
@@ -79,4 +86,10 @@ public static class Program
                 // Optional: add custom registration here via rxui.WithRegistration(...)
             })
             .RegisterReactiveUIViewsFromEntryAssembly();
+
+        if (OperatingSystem.IsLinux())
+            builder.With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" });
+
+        return builder;
+    }
 }

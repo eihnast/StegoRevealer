@@ -134,8 +134,8 @@ public partial class AnalyzerView : UserControl
 
         // ChiSqr
         if (IsMethodStateExecuted(results.MethodChiSqrState))
-            ChiFullnessValue.Text = double.IsFinite(results.ChiSqrMessageRelativeVolume)
-                ? Common.Tools.GetValueAsPercents(results.ChiSqrMessageRelativeVolume)
+            ChiFullnessValue.Text = results.ChiSqrMessageRelativeVolume is double chiVolume
+                ? Common.Tools.GetValueAsPercents(chiVolume)
                 : _vm.L["AnalyzerTab.Results.NoDataLower"];
         else if (results.MethodChiSqrState is SaMethodExecutionState.FatalError)
             SetErroredResult(ChiFullnessValue, results.ChiSqrErrors);
@@ -275,7 +275,7 @@ public partial class AnalyzerView : UserControl
         // Проверка доступа к методике формирования совместного вывода RS + CSA
         if ((results.MethodChiSqrState is SaMethodExecutionState.Executed or SaMethodExecutionState.WithErrors) &&
             (results.MethodRsState is SaMethodExecutionState.Executed or SaMethodExecutionState.WithErrors) &&
-            double.IsFinite(results.ChiSqrMessageRelativeVolume) && double.IsFinite(results.RsMessageRelativeVolume))
+            results.ChiSqrMessageRelativeVolume.HasValue && double.IsFinite(results.RsMessageRelativeVolume))
         {
             JointDecisionOpenBtn.IsVisible = true;
         }

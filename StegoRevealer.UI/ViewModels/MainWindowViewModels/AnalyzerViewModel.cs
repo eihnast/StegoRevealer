@@ -813,12 +813,12 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
         await _mainWindowViewModel.CopyToClipboard(JsonConvert.SerializeObject(results, Formatting.Indented));
     }
 
-    private string GetResultStringByState(SaMethodExecutionState state, double result)
+    private string GetResultStringByState(SaMethodExecutionState state, double? result)
     {
         if (state is SaMethodExecutionState.FatalError)
             return Constants.ResultsDefaults.WasFatalError;
 
-        return double.IsFinite(result) ? Common.Tools.GetValueAsPercents(result) : Constants.ResultsDefaults.NoData;
+        return result is double value && double.IsFinite(value) ? Common.Tools.GetValueAsPercents(value) : Constants.ResultsDefaults.NoData;
     }
     private string GetResultStringByState(SaMethodExecutionState state, int result) =>
         state is SaMethodExecutionState.FatalError ? Constants.ResultsDefaults.WasFatalError : result.ToString();
