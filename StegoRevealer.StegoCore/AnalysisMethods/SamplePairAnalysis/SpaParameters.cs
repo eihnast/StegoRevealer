@@ -8,13 +8,10 @@ namespace StegoRevealer.StegoCore.AnalysisMethods.SamplePairAnalysis;
 /// </summary>
 public class SpaParameters
 {
-    /// <summary>
-    /// Изображение
-    /// </summary>
     public ImageHandler Image { get; set; }
 
     /// <summary>
-    /// Версия метода
+    /// Вариант реализации метода
     /// </summary>
     public SpaVersion MethodVersion { get; set; } = SpaVersion.Original;
 
@@ -25,7 +22,8 @@ public class SpaParameters
 
     /// <summary>
     /// Выполнять двухпроходный алгоритм (с горизонтальным и вертикальным направлением анализа)<br/>
-    /// Игнрирует параметр Direction
+    /// Игнрирует параметр Direction<br/>
+    /// Всегда активен для реализации StegExpose
     /// </summary>
     public bool UseDoubleDirection { get; set; } = true;
 
@@ -35,9 +33,24 @@ public class SpaParameters
     public UniqueList<ImgChannel> Channels { get; }
         = new UniqueList<ImgChannel> { ImgChannel.Red, ImgChannel.Green, ImgChannel.Blue };
 
-
     public SpaParameters(ImageHandler image)
     {
+        ArgumentNullException.ThrowIfNull(image);
         Image = image;
+    }
+
+    public void Validate()
+    {
+        ArgumentNullException.ThrowIfNull(Image);
+        if (!Enum.IsDefined(MethodVersion))
+            throw new ArgumentOutOfRangeException(nameof(MethodVersion));
+        if (MethodVersion == SpaVersion.Original && !UseDoubleDirection && !Enum.IsDefined(Direction))
+            throw new ArgumentOutOfRangeException(nameof(Direction));
+        if (Channels.Count == 0)
+            throw new ArgumentException("At least one channel must be selected.", nameof(Channels));
+        if (Channels.Any(channel => !Enum.IsDefined(channel)))
+            throw new ArgumentException("The selected channel is not supported.", nameof(Channels));
+        if (Channels.Distinct().Count() != Channels.Count)
+            throw new ArgumentException("Selected channels must be distinct.", nameof(Channels));
     }
 }

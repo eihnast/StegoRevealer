@@ -50,7 +50,8 @@ public class ChiSquareParameters
     /// Применять ли алгоритм по отдельности для каждого канала<br/>
     /// Игнорирует настройку UseUnitedCnum
     /// </summary>
-    public bool UseSeparateChannelsCalc { get; set; } = true;
+    public bool UseSeparateChannelsCalc { get; set; } = false;
+    // Эмпирически - для общей гистограммы результаты лучше, вероятно, т.к. больше статистических данных
 
     /// <summary>
     /// Описывает варинт формирования массива Carr - ColorsArray<br/>
@@ -67,14 +68,20 @@ public class ChiSquareParameters
     public bool UsePreviousCnums { get; set; } = true;
 
     /// <summary>
+    /// Согласовывать сумму ожидаемых частот с суммой наблюдаемых перед расчётом статистики Пирсона.<br/>
+    /// Учитывает общую долю нулей и единиц в текущей выборке вместо требования строго равных долей.<br/>
+    /// При накоплении нормируется вся накопленная выборка, иначе - только текущий блок.
+    /// </summary>
+    public bool NormalizeExpectedFrequencies { get; set; } = true;
+
+    /// <summary>
     /// Исключать ли из анализа пары, где ожидаемая величина (частота цвета) (соответсвенно, и наблюдаемая) = 0
     /// </summary>
     public bool ExcludeZeroPairs { get; set; } = true;
 
     /// <summary>
-    /// В одноцевтных блоках размеры массивов expected и observed будут равны 1<br/>
-    /// Если эта настройка включена, такие блоки будут пропущены при анализе<br/>
-    /// Если выключена - метод будет возвращать ошибку
+    /// Пропускать проверки, в которых после исключения и объединения категорий осталась всего одна категория<br/>
+    /// При выключении настройки сохраняется расчёт для одной категории с одной степенью свободы.
     /// </summary>
     public bool ExcludeOneColorBlocks { get; set; } = true;
 
@@ -89,7 +96,7 @@ public class ChiSquareParameters
     public int UnifyingCategoriesThreshold { get; set; } = 4;
 
     /// <summary>
-    /// Порог значения p-value<br/>
+    /// Порог значения p-value в диапазоне от 0 до 1 включительно.<br/>
     /// Если p-value выше порога, фиксируется обнаружение встраивания
     /// </summary>
     public double Threshold { get; set; } = 0.95;
@@ -133,11 +140,16 @@ public class ChiSquareParameters
     }
 
 
-    public bool UseIncreasedCnum { get; set; } = false;  // Считать количество цветов начиная с 1, а не с 0
+    /// <summary>
+    /// Добавлять по одному условному наблюдению для сглаживания частот<br/>
+    /// При накоплении добавляются один раз перед обходом, без накопления - перед каждым блоком<br/>
+    /// </summary>
+    public bool UseIncreasedCnum { get; set; } = false;  // Не использовать
 
 
     public ChiSquareParameters(ImageHandler image)
     {
+        ArgumentNullException.ThrowIfNull(image);
         _image = image;
         _blockWidth = Image.Width;  // По умолчанию анализ ведётся по строкам
         _blockHeight = 1;
@@ -148,6 +160,25 @@ public class ChiSquareParameters
 
 
     // Вспомогательные методы
+
+    public void Validate()
+    {
+        if (!double.IsFinite(Threshold) || Threshold < 0 || Threshold > 1)
+            throw new ArgumentOutOfRangeException(nameof(Threshold), "The p-value threshold must be finite and between 0 and 1 inclusive.");
+        if (Channels.Count == 0)
+            throw new ArgumentException("At least one channel must be selected.", nameof(Channels));
+        if (Channels.Any(channel => !Enum.IsDefined(channel)))
+            throw new ArgumentException("The selected channel is not supported.", nameof(Channels));
+        if (Channels.Distinct().Count() != Channels.Count)
+            throw new ArgumentException("Selected channels must be distinct.", nameof(Channels));
+        if (!Enum.IsDefined(TraverseType))
+            throw new ArgumentOutOfRangeException(nameof(TraverseType));
+        if (UseUnifiedCategories)
+            ArgumentOutOfRangeException.ThrowIfNegative(UnifyingCategoriesThreshold);
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(BlockWidth);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(BlockHeight);
+    }
 
     /// <summary>
     /// Пересоздаёт матрицу блоков, если ширина или высота блока изменились
@@ -166,4 +197,19 @@ public class ChiSquareParameters
     /// </summary>
     public BlocksTraverseOptions GetTraversalOptions() =>
         new BlocksTraverseOptions(channels: Channels, traverseType: TraverseType);
+
+    /// <summary>Совпадают ли все настройки расчёта и визуализации для совместного анализа</summary>
+    internal bool HasSameSettings(ChiSquareParameters other)
+    {
+        return ReferenceEquals(Image.GetScImage(), other.Image.GetScImage()) &&
+            BlockWidth == other.BlockWidth && BlockHeight == other.BlockHeight &&
+            TraverseType == other.TraverseType && Channels.SequenceEqual(other.Channels) &&
+            Visualize == other.Visualize && UseSeparateChannelsCalc == other.UseSeparateChannelsCalc &&
+            UseUnitedCnum == other.UseUnitedCnum && UsePreviousCnums == other.UsePreviousCnums &&
+            NormalizeExpectedFrequencies == other.NormalizeExpectedFrequencies &&
+            ExcludeZeroPairs == other.ExcludeZeroPairs && ExcludeOneColorBlocks == other.ExcludeOneColorBlocks &&
+            UseUnifiedCategories == other.UseUnifiedCategories &&
+            UnifyingCategoriesThreshold == other.UnifyingCategoriesThreshold &&
+            Threshold == other.Threshold && UseIncreasedCnum == other.UseIncreasedCnum;
+    }
 }

@@ -16,6 +16,11 @@ public class KzhaParameters
     public ImageHandler Image { get; set; }
 
     /// <summary>
+    /// Способ поиска ступенчатой области
+    /// </summary>
+    public KzhaSearchMethod SearchMethod { get; set; } = KzhaSearchMethod.Hybrid;
+
+    /// <summary>
     /// Анализируемые каналы
     /// </summary>
     public UniqueList<ImgChannel> Channels { get; }
@@ -28,9 +33,10 @@ public class KzhaParameters
 
     /// <summary>
     /// Порог отсечки для массива значений разности между dct-коэффициентами<br/>
-    /// (домножается на максимальное значение из последовательности C, что служит порогом определения подозрительной последовательности)
+    /// (домножается на максимальное значение из последовательности C, что служит порогом определения подозрительной последовательности)<br/>
+    /// Используется в StegAnalyzer и Hybrid (после медианы)
     /// </summary>
-    public double CutCoefficient { get; set; } = 0.35;  // 0.2? 0.65!
+    public double CutCoefficient { get; set; } = 0.35;
 
     /// <summary>
     /// Анализируемые коэффициенты матрицы ДКП
@@ -66,5 +72,17 @@ public class KzhaParameters
     public KzhaParameters(ImageHandler image)
     {
         Image = image;
+    }
+
+    /// <summary>Совпадают ли параметры поиска и извлечения для совместного анализа</summary>
+    internal bool HasSameSettings(KzhaParameters other)
+    {
+        return ReferenceEquals(Image.GetScImage(), other.Image.GetScImage()) &&
+            Channels.SequenceEqual(other.Channels) && Threshold == other.Threshold &&
+            CutCoefficient == other.CutCoefficient && SearchMethod == other.SearchMethod &&
+            TraverseType == other.TraverseType &&
+            TryToExtract == other.TryToExtract && LoggingCSequences == other.LoggingCSequences &&
+            AnalysisCoeffs.Select(p => (p.FirstIndex, p.SecondIndex)).SequenceEqual(
+                other.AnalysisCoeffs.Select(p => (p.FirstIndex, p.SecondIndex)));
     }
 }

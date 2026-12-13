@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using StegoRevealer.Common;
 using StegoRevealer.StegoCore.AnalysisMethods;
+using StegoRevealer.StegoCore.AnalysisMethods.KochZhaoAnalysis;
 using StegoRevealer.UI.Lib;
 using StegoRevealer.UI.Tools;
 using StegoRevealer.UI.ViewModels.MainWindowViewModels;
@@ -95,22 +96,31 @@ public partial class AnalyzerView : UserControl
         LoadImageButton.IsEnabled = false;  // Блокируем кнопку выбора изображения
         MethodsExpander.IsEnabled = false;  // Блокируем всю панель выбора методов
         LoadingOverlay.IsVisible = true;
-        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Render);
 
-        _vm.ResetResults();  // Сбрасываем результаты
-        ResetResultsExpander();  // Сбрасываем форму результатов
-        await _vm.StartAnalysis();  // Запускаем стегоанализ
+        try
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Render);
 
-        UpdateResults();  // Обновляем форму результатов
-        _vm.IsMethodsOpened = false;  // Переключение экспандера
+            _vm.ResetResults();  // Сбрасываем результаты
+            ResetResultsExpander();  // Сбрасываем форму результатов
+            await _vm.StartAnalysis();  // Запускаем стегоанализ
 
-        LoadingOverlay.IsVisible = false;
-        LoadImageButton.IsEnabled = true;  // Снимаем блокировку кнопки выбора изображения
-        MethodsExpander.IsEnabled = true;  // Снимаем блокировку всей панели выбора методов
-        StartAnalysis.IsEnabled = true;  // Снимаем блокировку кнопки запуска СА
+            UpdateResults();  // Обновляем форму результатов
+            _vm.IsMethodsOpened = false;  // Переключение экспандера
+        }
+        catch (Exception ex)
+        {
+            CommonLogger.LogError($"Operation failed: [{ex.GetType().Name}] {ex.Message}");
+        }
+        finally
+        {
+            LoadingOverlay.IsVisible = false;
+            LoadImageButton.IsEnabled = true;  // Снимаем блокировку кнопки выбора изображения
+            MethodsExpander.IsEnabled = true;  // Снимаем блокировку всей панели выбора методов
+            StartAnalysis.IsEnabled = true;  // Снимаем блокировку кнопки запуска СА
+        }
     }
 
-    // Обновление результатов
     private void UpdateResults()
     {
         if (!_vm.HasResults)
@@ -125,7 +135,9 @@ public partial class AnalyzerView : UserControl
 
         // ChiSqr
         if (IsMethodStateExecuted(results.MethodChiSqrState))
-            ChiFullnessValue.Text = Common.Tools.GetValueAsPercents(results.ChiSqrMessageRelativeVolume);
+            ChiFullnessValue.Text = results.ChiSqrMessageRelativeVolume is double chiVolume
+                ? Common.Tools.GetValueAsPercents(chiVolume)
+                : _vm.L["AnalyzerTab.Results.NoDataLower"];
         else if (results.MethodChiSqrState is SaMethodExecutionState.FatalError)
             SetErroredResult(ChiFullnessValue, results.ChiSqrErrors);
 
@@ -137,19 +149,19 @@ public partial class AnalyzerView : UserControl
 
         // SPA
         if (IsMethodStateExecuted(results.MethodSpaState))
-            SpaFullnessValue.Text = Common.Tools.GetValueAsPercents(Math.Min(1.0, results.SpaMessageRelativeVolume));
+            SpaFullnessValue.Text = double.IsFinite(results.SpaMessageRelativeVolume)
+                ? Common.Tools.GetValueAsPercents(Math.Min(1.0, results.SpaMessageRelativeVolume))
+                : _vm.L["AnalyzerTab.Results.UndefinedResult"];
         else if (results.MethodSpaState is SaMethodExecutionState.FatalError)
             SetErroredResult(SpaFullnessValue, results.SpaErrors);
 
         // FAN
         if (IsMethodStateExecuted(results.MethodFanState))
         {
-            string fanHidingDetectedText = results.IsFanHidingDetected ? _vm.L["AnalyzerTab.Results.HidingDetected"] : _vm.L["AnalyzerTab.Results.HidingNotDetected"];
-            if (results.FanMahalanobisDistance is not null)
-                fanHidingDetectedText += $" ({Math.Round(results.FanMahalanobisDistance.Value, 3)})";
-            var fanHidingDetectedTextBrush = results.IsFanHidingDetected ? BadTextBrush : GoodTextBrush;
-            FanResultValue.Foreground = fanHidingDetectedTextBrush;
-            FanResultValue.Text = fanHidingDetectedText;
+            FanResultValue.Foreground = results.IsFanHidingDetected ? BadTextBrush : GoodTextBrush;
+            FanResultValue.Text = results.IsFanHidingDetected
+                ? _vm.L["AnalyzerTab.Results.HidingDetected"]
+                : _vm.L["AnalyzerTab.Results.HidingNotDetected"];
         }
         else if (results.MethodFanState is SaMethodExecutionState.FatalError)
             SetErroredResult(FanResultValue, results.FanErrors);
@@ -168,7 +180,15 @@ public partial class AnalyzerView : UserControl
         // Kzha
         if (IsMethodStateExecuted(results.MethodKzhaState))
         {
-            KzhaIntervalFoundedValue.Text = results.KzhaSuspiciousIntervalIsFound ? _vm.L["Common.Yes"] : _vm.L["Common.No"];
+            KzhaIntervalFoundedValue.Text = results.KzhaSuspiciousIntervalIsFound
+                ? _vm.L["Common.Yes"]
+                : _vm.L["Common.No"];
+            if (results.KzhaShortIntervalBits is int shortIntervalBits)
+                ToolTip.SetTip(KzhaIntervalFoundedValue, string.Format(
+                    _vm.L["AnalyzerTab.Results.KzchaMethod.ShortInterval"],
+                    shortIntervalBits, KzhaResult.MinimumDetectedBits));
+            else
+                ResetToolTip(KzhaIntervalFoundedValue);
 
             if (results.KzhaSuspiciousIntervalIsFound)
             {
@@ -255,8 +275,9 @@ public partial class AnalyzerView : UserControl
             SetErroredResult(AutoDetectionResultValue, results.ComplexMethodErrors);
 
         // Проверка доступа к методике формирования совместного вывода RS + CSA
-        if ((results.MethodChiSqrState is SaMethodExecutionState.Executed or SaMethodExecutionState.WithErrors) && 
-            (results.MethodRsState is SaMethodExecutionState.Executed or SaMethodExecutionState.WithErrors))
+        if ((results.MethodChiSqrState is SaMethodExecutionState.Executed or SaMethodExecutionState.WithErrors) &&
+            (results.MethodRsState is SaMethodExecutionState.Executed or SaMethodExecutionState.WithErrors) &&
+            results.ChiSqrMessageRelativeVolume.HasValue && double.IsFinite(results.RsMessageRelativeVolume))
         {
             JointDecisionOpenBtn.IsVisible = true;
         }
@@ -270,7 +291,7 @@ public partial class AnalyzerView : UserControl
         state == SaMethodExecutionState.Executed || state == SaMethodExecutionState.WithErrors;
 
     private void SetErroredResult(TextBlock tb, ILoggedAnalysisResult result) => SetErroredResult(tb, result.AsLog().GetErrors().Select(x => x.ToString()));
-    private  void SetErroredResult(TextBlock tb, IEnumerable<string> errors)
+    private void SetErroredResult(TextBlock tb, IEnumerable<string> errors)
     {
         string error = string.Join("\n", errors);
         tb.Foreground = ErrorTextBrush;
@@ -333,7 +354,7 @@ public partial class AnalyzerView : UserControl
             _vm.IsMethodsOpened = true;
     }
     private void ResultsExpander_Collapsed(object sender, RoutedEventArgs e)
-    { 
+    {
         // При текущей реализации действий на этот экшен не требуется
     }
 
@@ -345,7 +366,7 @@ public partial class AnalyzerView : UserControl
         _vm.IsMethodsOpened = true;
 
         // Сброс формы результатов
-        CommonTools.SetFields("IsVisible", false, 
+        CommonTools.SetFields("IsVisible", false,
             KzhaBitsNumBlock, KzhaSuspiciousIntervalBlock, KzhaThresholdBlock, KzhaCoeffsBlock, KzhaExtractedDataBlock, KzhaExtractedDataValue);
 
         ElapsedTimeValue.Text = MessageNullElapsedTime;

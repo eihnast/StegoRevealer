@@ -52,6 +52,7 @@ public class ApiConfigurator : IDisposable
 
     private const string SettingsFileName = "StegoRevealerApiSettings.json";
     private readonly string SettingsPath = SettingsFileName;
+    private readonly object _configFileLock = new object();
 
     public ApiConfig ApiConfig { get; private set; } = null!;
 
@@ -59,8 +60,7 @@ public class ApiConfigurator : IDisposable
     {
         try
         {
-            string tempDir = Tools.GetOrCreateTempDirPath();
-            SettingsPath = Path.Combine(tempDir, SettingsFileName);
+            SettingsPath = Tools.GetConfigurationFilePath(SettingsFileName);
 
             if (File.Exists(SettingsPath))
             {
@@ -119,7 +119,14 @@ public class ApiConfigurator : IDisposable
                 WriteIndented = true,
                 PropertyNamingPolicy = null
             });
-            File.WriteAllText(SettingsPath, configJson);
+
+            lock (_configFileLock)
+            {
+                string tempnewConfigPath = SettingsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+
+                File.WriteAllText(tempnewConfigPath, configJson);
+                File.Move(tempnewConfigPath, SettingsPath, overwrite: true);
+            }
         }
         catch (Exception ex)
         {

@@ -209,7 +209,7 @@
     <value>إعدادات</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>إدراج تم كشفه بواسطة طريقة التحليل الإخفائي الشامل</value>
+    <value>الإدراج في LSB وفقًا للتحليل الإخفائي الشامل</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>غير ممكن التحديد</value>
@@ -228,6 +228,9 @@
   </data>
   <data name="AnalyzerTab.Results.ZcaMethodTitle" xml:space="preserve">
     <value>إدراج تم كشفه بتحليل الضغط لجيلكين (ZCA)</value>
+  </data>
+  <data name="AnalyzerTab.Results.KzchaMethod.ShortInterval" xml:space="preserve">
+    <value>عُثر على مقطع طوله {0} بت. يتطلب الكشف والاستخراج التلقائي {1} بت على الأقل.</value>
   </data>
   <data name="AnalyzerTab.Results.KzchaMethod.FoundInterval" xml:space="preserve">
     <value>تم الكشف عن فترة مشبوهة بواسطة تحليل كوتش–جاو</value>
@@ -436,8 +439,8 @@
   <data name="Params.Spa.UseDoubleDirection" xml:space="preserve">
     <value>استخدام مرور مزدوج</value>
   </data>
-  <data name="Params.Fan.ComThreshold" xml:space="preserve">
-    <value>عتبة مسافة ماهالانوبس (مركز الكتلة، COM)</value>
+  <data name="Params.Fan.LikelihoodRatioThreshold" xml:space="preserve">
+    <value>عتبة نسبة الترجيح</value>
   </data>
   <data name="Params.Kzha.AutoExtract" xml:space="preserve">
     <value>استخراج المعلومات تلقائيًا</value>
@@ -455,10 +458,10 @@
     <value>المعاملات المتاحة</value>
   </data>
   <data name="Params.Zca.RatioThreshold" xml:space="preserve">
-    <value>عتبة نسبة الضغط</value>
+    <value>عتبة الفرق في نسب الضغط</value>
   </data>
   <data name="Params.Zca.OverallCompression" xml:space="preserve">
-    <value>تحليل كامل (جميع القنوات معًا)</value>
+    <value>دمج القنوات داخل كل كتلة</value>
   </data>
   <data name="Params.Zca.CompressMethod.Title" xml:space="preserve">
     <value>اختيار طريقة الضغط</value>
@@ -485,7 +488,7 @@
     <value>غير موجود</value>
   </data>
   <data name="AnalyzerTab.Results.FanMethodEstimation" xml:space="preserve">
-    <value>تقييم معدل الإدراج بطريقة FAN (HCF-COM)</value>
+    <value>نتيجة تحليل إخفاء المعلومات FAN (HCF-COM)</value>
   </data>
   <data name="AnalyzerTab.Results.HidingDetected" xml:space="preserve">
     <value>تم الكشف</value>
@@ -613,6 +616,9 @@
   <data name="ApiLauncherTab.Config.HttpsRedirection" xml:space="preserve">
     <value>استخدام إعادة التوجيه إلى HTTPS</value>
   </data>
+  <data name="ApiLauncherTab.Config.MaxConcurrentAnalyses" xml:space="preserve">
+    <value>الحد الأقصى للتحليلات المتزامنة</value>
+  </data>
   <data name="ApiLauncherTab.Config.Title" xml:space="preserve">
     <value>إعدادات API</value>
   </data>
@@ -639,5 +645,17 @@
   </data>
   <data name="ApiLauncherTab.Config.Https" xml:space="preserve">
     <value>استخدام HTTPS</value>
+  </data>
+  <data name="Params.Zca.AutomaticBlockSize" xml:space="preserve">
+    <value>اختيار حجم الكتلة وفق أبعاد الصورة</value>
+  </data>
+  <data name="Params.Fan.LikelihoodRatioTooltip" xml:space="preserve">
+    <value>نسبة ترجيح السمات بين الصور ذات البيانات المخفية والصور الأصلية. تقابل العتبة 1 احتمالين قبليين متساويين للفئتين؛ وتؤدي زيادة العتبة إلى تقليل الاكتشافات. قاعدة القرار: ln Λ &gt; ln T. تُعاير القيمة الافتراضية باستخدام صور أصلية محجوزة للمعايرة.</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequencies" xml:space="preserve">
+    <value>تطبيع التكرارات المتوقعة</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequenciesTooltip" xml:space="preserve">
+    <value>مطابقة مجموع التكرارات المتوقعة مع مجموع التكرارات المرصودة، مع مراعاة النسبة الإجمالية بين الأصفار والآحاد في العينة الحالية.</value>
   </data>
 </root>

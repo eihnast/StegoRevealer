@@ -1,616 +1,425 @@
 ﻿using SkiaSharp;
+using StegoRevealer.StegoCore.CommonLib;
 using StegoRevealer.StegoCore.CommonLib.Exceptions;
-using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace StegoRevealer.StegoCore.ImageHandlerLib;
 
-/*
- * Класс-обёртка над объектом изображения текущей используемой библиотеки (Skia-Sharp)
- */
-
 /// <summary>
-/// Класс изображения
+/// Полностью загруженное изображение в управляемом RGBA-буфере. Skia используется при загрузке и сохранении.
+/// На время анализа изменения и освобождение буфера ожидают завершения чтения.
 /// </summary>
 public class ScImage : IDisposable
 {
-    /// <summary>Объект изображения</summary>
-    private SKBitmap? _image = null;
+    private readonly object _pixelsLock = new();
 
-    private string? _path = null;
+    private ScPixel[] _pixels = [];  // Массив пикселей
+    private long _version;  // Версия изменений массива пикселей (каждое изменение +1)
+    private int _blockers;  // Текущее количество блокеров (наличие блокеров запрещает изменения пискелей)
 
-    private readonly object cloningLock = new object();
-    private readonly object setPixelLock = new object();
+    private bool _disposed;
+
+    private string? _path;
 
     /// <summary>Путь к файлу</summary>
     public string? Path { get => _path; }
 
-    // Unsafe-работа с пикселями
-    private IntPtr _pixelsPtr = IntPtr.Zero;
-    private int _rowBytes;
-    private int _bytesPerPixel;
-    private bool _unsafeHandlingAvailable;  // Доступна ли реально unsafe-работа с пикселями
-
-    // Кэш пикселей
-    private ScPixel[]? _pixelCache;
-    private int[]? _filledFlags;
-    private int[]? _dirtyFlags;
-    private ConcurrentQueue<int>? _dirtyQueue;
-    private CancellationTokenSource? _cacheCts;
-    private Task? _cacheTask;
-    private int _remainingToFill;
-
-    // Параметры изображения
+    /// <summary>Ширина</summary>
+    public int Width { get; private set; }
 
     /// <summary>Высота</summary>
-    public int Height { get; private set; } = 0;
+    public int Height { get; private set; }
 
-    /// <summary>Ширина</summary>
-    public int Width { get; private set; } = 0;
-
-    /// <summary>Глубина</summary>
-    public int Depth { get; private set; } = 0;
-
-    /// <summary>Является ли изображением типа TrueColor (RGB, 8 бит)</summary>
-    public bool IsTrueColor { get; } = true;
-
-    /// <summary>Использовать ли unsafe-механику чтения матрицы пикселей</summary>
-    public bool UseUnsafeIndexator { get; } = false;  // В текущей реализации замедляет работу, не включать!
-
-    /// <summary>Использовать ли кэш пикселей</summary>
-    public bool UsePixelsCache { get; } = true;
+    /// <summary>Глубина: три цветовых канала и alpha</summary>
+    public int Depth { get; } = 4;
 
 
-    /// <summary>Возвращает SKBitmap текущего изображения</summary>
-    public SKBitmap? GetBitmap() => _image;
+    // Редактор строки пикселей
+    public delegate void PixelRowEditor(int y, Span<ScPixel> pixels);
 
-    // Доступ по индексаторам
+
+    // ////
+    // Пиксели и строки изображения
+    // ////
+
     public ScPixel this[int y, int x]
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get
         {
-            if (_isDisposed)
-                throw new ObjectDisposedException("ScImage");
-            if (_image is null)
-                throw new IncorrectValueException("Image is null");
             ValidateIndexes(y, x);
-
-            if (UsePixelsCache && _pixelCache != null && _filledFlags != null)
-            {
-                int idx = y * Width + x;
-                if (_filledFlags[idx] == 1)
-                    return _pixelCache[idx];
-
-                var p = (UseUnsafeIndexator && _unsafeHandlingAvailable)
-                        ? UnsafeGet(y, x)
-                        : ScPixel.FromSkColor(_image.GetPixel(x, y));
-
-                _pixelCache[idx] = p;
-                if (Interlocked.CompareExchange(ref _filledFlags[idx], 1, 0) == 0)
-                    Interlocked.Decrement(ref _remainingToFill);
-                return p;
-            }
-
-            if (UseUnsafeIndexator && _unsafeHandlingAvailable)
-                return UnsafeGet(y, x);
-
-            var pixel = _image.GetPixel(x, y);
-            return ScPixel.FromSkColor(pixel);
+            return _pixels[y * Width + x];
         }
         set
         {
-            lock (setPixelLock)
+            lock (_pixelsLock)
             {
-                if (_isDisposed)
-                    throw new ObjectDisposedException("ScImage");
-                if (_image is null)
-                    throw new IncorrectValueException("Image is null");
                 ValidateIndexes(y, x);
+                WaitForBlockers();
 
-                if (UsePixelsCache && _pixelCache != null && _filledFlags != null && _dirtyFlags != null && _dirtyQueue != null)
+                _pixels[y * Width + x] = value;
+                _version++;
+            }
+        }
+    }
+
+    /// <summary>Изменяет значение пикселя в указанном цветовом канале</summary>
+    public void SetPixel(int y, int x, int channel, byte value)
+    {
+        lock (_pixelsLock)
+        {
+            ValidateIndexes(y, x);
+            WaitForBlockers();
+
+            _pixels[y * Width + x][channel] = value;
+            _version++;
+        }
+    }
+
+    /// <summary>Возвращает строку матрицы пикселей как Span</summary>
+    public ReadOnlySpan<ScPixel> GetPixelRow(int y)
+    {
+        ValidateIndexes(y, 0);
+        return _pixels.AsSpan(y * Width, Width);
+    }
+
+    /// <summary>
+    /// Изменяет строки пикселей переданным редактором.
+    /// При исключении уже записанные пиксели сохраняются, версия увеличивается.
+    /// </summary>
+    public void EditPixelRows(PixelRowEditor edit, bool parallel = true)
+    {
+        ArgumentNullException.ThrowIfNull(edit, nameof(edit));
+        lock (_pixelsLock)
+        {
+            WaitForBlockers();
+
+            try
+            {
+                if (parallel)
                 {
-                    int idx = y * Width + x;
-
-                    _pixelCache[idx] = value;
-
-                    if (Interlocked.CompareExchange(ref _filledFlags[idx], 1, 0) == 0)
-                        Interlocked.Decrement(ref _remainingToFill);
-
-                    if (Interlocked.CompareExchange(ref _dirtyFlags[idx], 1, 0) == 0)
-                        _dirtyQueue.Enqueue(idx);
-
-                    return;
+                    AnalysisParallel.For(0, Height, y => edit(y, GetEditablePixelRow(y)));
                 }
-
-                if (UseUnsafeIndexator && _unsafeHandlingAvailable)
-                    UnsafeSet(y, x, value);
                 else
-                    _image.SetPixel(x, y, value.ToSkColor());
-            }
-        }
-    }
-
-    private void ValidateIndexes(int y, int x)
-    {
-        if (x > Width - 1)
-            throw new IndexOutOfRangeException($"X index out of range: {x} > {Width - 1}");
-        if (x < 0)
-            throw new IndexOutOfRangeException($"X index out of range: {x} < 0");
-        if (y > Height - 1)
-            throw new IndexOutOfRangeException($"Y index out of range: {y} > {Height - 1}");
-        if (y < 0)
-            throw new IndexOutOfRangeException($"Y index out of range: {y} < 0");
-    }
-
-    private ScPixel UnsafeGet(int y, int x)
-    {
-        if (_image is null) 
-            throw new IncorrectValueException("Image is null");
-
-        if (!_unsafeHandlingAvailable)
-        {
-            var c = _image.GetPixel(x, y);
-            return ScPixel.FromSkColor(c);
-        }
-
-        unsafe
-        {
-            byte* basePtr = (byte*)_pixelsPtr.ToPointer();
-            nint offset = (nint)y * _rowBytes + (nint)x * _bytesPerPixel;
-            byte* p = basePtr + offset;
-
-            var ct = _image.Info.ColorType;
-            byte r, g, b, a;
-
-            if (ct == SKColorType.Bgra8888)
-            {
-                b = p[0]; 
-                g = p[1]; 
-                r = p[2]; 
-                a = p[3];
-            }
-            else // Rgba8888
-            {
-                r = p[0]; 
-                g = p[1]; 
-                b = p[2]; 
-                a = p[3];
-            }
-
-            if (_image.Info.AlphaType == SKAlphaType.Premul)
-            {
-                r = Unpremul(r, a);
-                g = Unpremul(g, a);
-                b = Unpremul(b, a);
-            }
-
-            return new ScPixel(r, g, b, a);
-        }
-    }
-
-    private void UnsafeSet(int y, int x, ScPixel value)
-    {
-        if (_image is null) 
-            throw new IncorrectValueException("Image is null");
-
-        if (!_unsafeHandlingAvailable)
-        {
-            _image.SetPixel(x, y, value.ToSkColor());
-            return;
-        }
-
-        unsafe
-        {
-            byte* basePtr = (byte*)_pixelsPtr.ToPointer();
-            nint offset = (nint)y * _rowBytes + (nint)x * _bytesPerPixel;
-            byte* p = basePtr + offset;
-
-            var ct = _image.Info.ColorType;
-
-            byte r = value.Red, g = value.Green, b = value.Blue;
-            if (_image.Info.AlphaType == SKAlphaType.Premul)
-            {
-                r = Premul(r, value.Alpha);
-                g = Premul(g, value.Alpha);
-                b = Premul(b, value.Alpha);
-            }
-
-            if (ct == SKColorType.Bgra8888)
-            {
-                p[0] = b;
-                p[1] = g;
-                p[2] = r;
-                p[3] = value.Alpha;
-            }
-            else // Rgba8888
-            {
-                p[0] = r; 
-                p[1] = g; 
-                p[2] = b; 
-                p[3] = value.Alpha;
-            }
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static byte Premul(byte c, byte a) => (byte)((c * a + 127) / 255);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static byte Unpremul(byte cPremul, byte a) => a == 0 ? (byte)0 : (byte)((cPremul * 255 + (a >> 1)) / a);
-
-
-    /// <summary>Создаёт новый FileStream для чтения файла изображения</summary>
-    private static FileStream CreateFileStream(string path) => File.OpenRead(path);
-
-
-    /// <summary>Создаёт объект изображения</summary>
-    private void ReadImage(string path)
-    {
-        var file = CreateFileStream(path);
-
-        var imgStream = new SKManagedStream(file);
-        _image = SKBitmap.Decode(imgStream);
-        imgStream.Dispose();
-
-        file?.Close();
-        file?.Dispose();
-
-        var info = _image.Info;
-        _pixelsPtr = _image.GetPixels();
-        _rowBytes = _image.RowBytes;
-        _bytesPerPixel = info.BytesPerPixel;
-        _unsafeHandlingAvailable = _pixelsPtr != IntPtr.Zero && _bytesPerPixel == 4 && (info.ColorType == SKColorType.Bgra8888 || info.ColorType == SKColorType.Rgba8888);
-
-        DefineSizes();
-
-        if (UsePixelsCache)
-        {
-            int n = Width * Height;
-            _pixelCache = new ScPixel[n];
-            _filledFlags = new int[n];
-            _dirtyFlags = new int[n];
-            _dirtyQueue = new ConcurrentQueue<int>();
-            _remainingToFill = n;
-
-            _cacheCts?.Cancel();
-            _cacheCts = new CancellationTokenSource();
-            var token = _cacheCts.Token;
-
-            _cacheTask = Task.Run(() =>
-            {
-                try
                 {
                     for (int y = 0; y < Height; y++)
-                    {
-                        if (token.IsCancellationRequested) 
-                            break;
-                        for (int x = 0; x < Width; x++)
-                        {
-                            int idx = y * Width + x;
-
-                            if (_filledFlags![idx] == 1)
-                                continue;
-
-                            var p = (_unsafeHandlingAvailable && UseUnsafeIndexator)
-                                    ? UnsafeGet(y, x)
-                                    : ScPixel.FromSkColor(_image!.GetPixel(x, y));
-
-                            _pixelCache![idx] = p;
-                            if (Interlocked.CompareExchange(ref _filledFlags[idx], 1, 0) == 0)
-                            {
-                                Interlocked.Decrement(ref _remainingToFill);
-                                if (_remainingToFill == 0) 
-                                    return;
-                            }
-                        }
-                    }
+                        edit(y, GetEditablePixelRow(y));
                 }
-                catch { }
-            }, token);
-        }
-        else
-        {
-            _pixelCache = null;
-            _filledFlags = null;
-            _dirtyFlags = null;
-            _dirtyQueue = null;
-            _remainingToFill = 0;
+            }
+            finally
+            {
+                _version++;
+            }
         }
     }
 
+    private Span<ScPixel> GetEditablePixelRow(int y) => _pixels.AsSpan(y * Width, Width);
 
-    // Конструторы
 
-    /// <summary>Приватный конструктор загрузки изображения</summary>
-    /// <param name="path">Путь к файлу изображения</param>
+    // ////
+    // Блокировки
+    // ////
+
+    // Содание блокера изображения
+    public IDisposable CreateBlocker()
+    {
+        lock (_pixelsLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, nameof(ScImage));
+            _blockers++;
+            return new ImageBlocker(this);
+        }
+    }
+
+    private sealed class ImageBlocker : IDisposable
+    {
+        private ScImage? _image;
+
+        public ImageBlocker(ScImage image)
+        {
+            _image = image;
+        }
+
+        public void Dispose()
+        {
+            // Предотвращаем повторное уменьшение счётчика блокеров, если Dispose был вызван повторно
+            var owner = Interlocked.Exchange(ref _image, null);
+            if (owner is null)
+                return;
+
+            lock (owner._pixelsLock)
+            {
+                owner._blockers--;
+                Monitor.PulseAll(owner._pixelsLock);  // Уведомляем ожидающих в Monitor.Wait
+            }
+        }
+    }
+
+    // Ожидание завершения блокеров изображения, вызывается под lock
+    private void WaitForBlockers()
+    {
+        while (_blockers != 0)
+            Monitor.Wait(_pixelsLock);  // Ждём освобождения всех блокеров
+        ObjectDisposedException.ThrowIf(_disposed, nameof(ScImage));
+    }
+
+
+    // ////
+    // Действия над изображением
+    // ////
+
+    // Конструктор по пути файла
     private ScImage(string path)
     {
         _path = path;
         ReadImage(path);
     }
 
-    /// <summary>Приватный конструктор создания объекта изображения из готового битмапа</summary>
-    /// <param name="bitmap">Данные изображения</param>
-    /// <param name="path">Путь к файлу изображения</param>
-    private ScImage(SKBitmap bitmap, string? path)
+    // Конструктор по массиву пикселей
+    private ScImage(ScPixel[] pixels, int width, int height, string? path)
     {
-        _image = bitmap;
+        _pixels = pixels;
+        Width = width;
+        Height = height;
+
         _path = path;
-        DefineSizes();
     }
 
-    /// <summary>Загрузка изображения</summary>
-    /// <param name="path">Путь к файлу изображения</param>
-    public static ScImage LoadImageFile(string path)
+    // Чтение изображения по пути
+    // Всегда создаёт массив пикселей в формате RGBA8888, без premultiply alpha (независимо от того, как файл хранится)
+    private unsafe void ReadImage(string path)
     {
-        var image = new ScImage(path);
-        return image;
+        using var stream = File.OpenRead(path);
+        using var managedStream = new SKManagedStream(stream);
+        using var codec = SKCodec.Create(managedStream) ?? throw new IncorrectValueException("Cannot decode image");
+        var imageSourceInfo = codec.Info;
+
+        var skInfo = new SKImageInfo(imageSourceInfo.Width, imageSourceInfo.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+        // Premul (premultiply) - RGB-значения умножаются на значение alpha. Работаем с "прямыми" значениями RGB.
+
+        long pixelsCount = (long)skInfo.Width * skInfo.Height;
+        if (skInfo.Width < 1 || skInfo.Height < 1 || skInfo.Width > int.MaxValue / 4 || pixelsCount > Array.MaxLength)
+            throw new IncorrectValueException("Image dimensions are too large");
+
+        var pixels = new ScPixel[(int)pixelsCount];
+        fixed (ScPixel* address = pixels)  // Запрещаем GC перемещать массив пикселей, пока не прочитали
+        {
+            // Используем перегрузку с указателем, чтобы писать напрямую в ScPixel и не переписывать во временный byte[]
+            var getPixelsStatus = codec.GetPixels(skInfo, (IntPtr)address);
+            if (getPixelsStatus != SKCodecResult.Success)
+                throw new IncorrectValueException($"Image decode failed: {getPixelsStatus}");
+        }
+
+        _pixels = pixels;
+        Width = skInfo.Width;
+        Height = skInfo.Height;
     }
 
-    /// <summary>Загрузка изображения</summary>
-    /// <param name="path">Путь к файлу изображения</param>
-    public static ScImage Load(string path)
-    {
-        // Основной внешний метод загрузки изображения
-        return LoadImageFile(path);
-    }
 
+    // ////
+    // Внешние методы создания, загрузки и клонирования
+    // ////
 
-    /// <summary>
-    /// Клонирование изображения: загрузка ещё одной копии текущего изображения в отдельный ScImage<br/>
-    /// Не клонирует изменения, внесённые в текущий экземпляр загруженного изображения!
-    /// </summary>
+    public static ScImage Load(string path) => new(path);
+
+    /// <summary>Загружает ещё одну копию текущего файла изображения</summary>
     public ScImage Clone()
     {
-        if (_isDisposed)
-            throw new ObjectDisposedException(nameof(ScImage));
-        if (_image is null)
-            throw new IncorrectValueException("Image is null");
-
-        lock (cloningLock)
+        lock (_pixelsLock)
         {
-            if (string.IsNullOrEmpty(_path))
-                throw new OperationException("Error while cloning ScImage: path is null");
-
-            if (!File.Exists(_path))
-                throw new OperationException("Error while cloning ScImage: file not exists");
-
-            var clonedImage = new ScImage(_path);
-
-            return clonedImage;
+            ObjectDisposedException.ThrowIf(_disposed, nameof(ScImage));
+            return new ScImage(_path ?? throw new OperationException("Image path is null"));
         }
     }
 
-    /// <summary>Клонирование изображения: полное клонирование текущей версии изображения</summary>
+    /// <summary>Создаёт полную копию текущего изображения (копирует матрицу пикселей)</summary>
     public ScImage DeepClone()
     {
-        if (_isDisposed)
-            throw new ObjectDisposedException(nameof(ScImage));
-        if (_image is null)
-            throw new IncorrectValueException("Image is null");
-
-        lock (cloningLock)
+        lock (_pixelsLock)
         {
-            var info = _image.Info;
-            var clonedBitmap = new SKBitmap(info);
-
-            if (!_image.CopyTo(clonedBitmap, info.ColorType))
-            {
-                using var srcPix = _image.PeekPixels();
-                if (srcPix is null)
-                    throw new OperationException("Error while deep cloning ScImage: cannot access pixels.");
-
-                if (!srcPix.ReadPixels(info, clonedBitmap.GetPixels(), clonedBitmap.RowBytes, 0, 0))
-                    throw new OperationException("Error while deep cloning ScImage: pixel copy failed.");
-            }
-
-            var clonedImage = new ScImage(clonedBitmap, _path);
-
-            if (UsePixelsCache && _pixelCache != null && _filledFlags != null && _dirtyFlags != null)
-            {
-                int n = Width * Height;
-                clonedImage._pixelCache = new ScPixel[n];
-                clonedImage._filledFlags = new int[n];
-                clonedImage._dirtyFlags = new int[n];
-                clonedImage._dirtyQueue = new ConcurrentQueue<int>();
-
-                Array.Copy(_pixelCache, clonedImage._pixelCache, n);
-                Array.Copy(_filledFlags, clonedImage._filledFlags, n);
-                Array.Copy(_dirtyFlags, clonedImage._dirtyFlags, n);
-
-                for (int i = 0; i < n; i++)
-                    if (clonedImage._dirtyFlags[i] == 1)
-                        clonedImage._dirtyQueue.Enqueue(i);
-
-                clonedImage._remainingToFill = 0;
-                for (int i = 0; i < n; i++)
-                    if (clonedImage._filledFlags[i] == 0) clonedImage._remainingToFill++;
-            }
-
-            return clonedImage;
+            ObjectDisposedException.ThrowIf(_disposed, nameof(ScImage));
+            return new ScImage((ScPixel[])_pixels.Clone(), Width, Height, _path);
         }
     }
 
-    /// <summary>Заливка кэша пикселей в Bitmap</summary>
-    private void FlushDirtyToBitmap()
+    /// <summary>
+    /// Создаёт bitmap с текущим значением пикселей (независимая копия текущих данных пикселей)<br/>
+    /// Нужно вызвать Dispose() после использования
+    /// </summary>
+    public SKBitmap CreateBitmap()
     {
-        if (!UsePixelsCache || _pixelCache == null || _dirtyQueue == null || _dirtyFlags == null || _image is null)
-            return;
-
-        unsafe
+        lock (_pixelsLock)
         {
-            byte* basePtr = (byte*)_pixelsPtr.ToPointer();
-            bool premul = (_image.Info.AlphaType == SKAlphaType.Premul);
-            bool bgra = (_image.Info.ColorType == SKColorType.Bgra8888);
-            int bpp = _bytesPerPixel;
-            int stride = _rowBytes;
+            ObjectDisposedException.ThrowIf(_disposed, nameof(ScImage));
 
-            while (_dirtyQueue.TryDequeue(out int idx))
+            bool opaque = true;  // Непрозрачное - все значения alpha-канала = 255
+            foreach (var pixel in _pixels)
             {
-                if (_dirtyFlags[idx] == 0) continue; // вдруг уже сбросили
+                if (pixel.Alpha != 255)
+                {
+                    opaque = false;
+                    break;
+                }
+            }
 
-                int y = idx / Width;
-                int x = idx % Width;
-                var px = _pixelCache[idx];
+            var alphaType = opaque ? SKAlphaType.Opaque : SKAlphaType.Unpremul;
+            var bitmap = new SKBitmap(Width, Height, SKColorType.Rgba8888, alphaType);
 
-                byte r = px.Red, g = px.Green, b = px.Blue, a = px.Alpha;
-                if (premul) { r = Premul(r, a); g = Premul(g, a); b = Premul(b, a); }
-
-                byte* row = basePtr + (nint)y * stride;
-                byte* p = row + (nint)x * bpp;
-                if (bgra) { p[0] = b; p[1] = g; p[2] = r; p[3] = a; }
-                else { p[0] = r; p[1] = g; p[2] = b; p[3] = a; }
-
-                _dirtyFlags[idx] = 0;
+            try
+            {
+                CopyPixelsTo(bitmap);  // Копируем значения пикселей в новый SKBitmap
+                return bitmap;
+            }
+            catch
+            {
+                bitmap.Dispose();
+                throw;
             }
         }
     }
 
-
-    // Устанавливает линейные размеры и "глубину" (количество каналов)
-    private void DefineSizes()
-    {
-
-        Height = _image?.Height ?? 0;
-        Width = _image?.Width ?? 0;
-
-        // Определение количества каналов
-        if (Height > 0 && Width > 0)
-            Depth = 4;  // SkiaSharp предоставляет доступ всегда к RGB и Alpha
-    }
-
-
-    // Закрытие потоков доступа к изображению
-    private void CloseCurrentStreams()
-    {
-        _image?.Dispose();
-        _image = null;
-
-        // Unsafe-механика
-        _pixelsPtr = IntPtr.Zero;
-        _rowBytes = 0;
-        _bytesPerPixel = 0;
-        _unsafeHandlingAvailable = false;
-
-        // Кэш пикселей
-        _cacheCts?.Cancel();
-        try { _cacheTask?.Wait(50); } catch { }
-        _cacheTask = null;
-        _cacheCts?.Dispose();
-        _cacheCts = null;
-
-        _pixelCache = null;
-        _filledFlags = null;
-        _dirtyFlags = null;
-        _dirtyQueue = null;
-        _remainingToFill = 0;
-    }
-
-
-    // Деструктор
-    private bool _isDisposed = false;
-    public void Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-    }
-    protected virtual void Dispose(bool disposing)
-    {
-        if (_isDisposed)
-            return;
-
-        if (disposing)
-        {
-            CloseCurrentStreams();  // Закрытие открытых потоков
-        }
-
-        _isDisposed = true;
-    }
-    ~ScImage() => Dispose(false);
-
-
-    // Методы сохранения
-
-    /// <summary>Сохранение текущей версии изображения: текущим изображением становится сохранённое</summary>
-    public void SaveAndLoad(string path, ImageFormat format)
-    {
-        if (_image is null || string.IsNullOrEmpty(path))
-            return;
-
-        Save(path, format);
-        _path = path;
-
-        CloseCurrentStreams();
-        ReadImage(_path);
-    }
-
-    /// <summary>Сохранение текущей версии изображения без перехода на новое</summary>
-    /// <param name="path">Полный путь к файлу изображения с расширением</param>
-    /// <param name="format">Формат изображения, если не указан - такой же, что у оригинального изображения</param>
     public string? Save(string path, ImageFormat? format = null)
     {
-        if (_image is null)
-            return null;
-
-        FlushDirtyToBitmap();
-
-        // Сохранение файла
+        using var currentBitmap = CreateBitmap();
         format ??= GetFormat();
+        var directory = System.IO.Path.GetDirectoryName(path);
 
-        var dirPath = System.IO.Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(dirPath) && !Directory.Exists(dirPath))
-            Directory.CreateDirectory(dirPath);
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
 
-        var outFile = File.OpenWrite(path);
-        var imgEncoded = _image.Encode(ImageFormatToSkFormat(format.Value), 100);
-        imgEncoded.SaveTo(outFile);
-        imgEncoded.Dispose();
-        outFile.Close();
-        outFile.Dispose();
+        // Для BMP отдельный метод сохранения, т.к. SkiaSharp нативно не поддерживает BMP
+        if (format == ImageFormat.Bmp)
+        {
+            SaveBmp(currentBitmap, path);
+            return path;
+        }
+
+        var skiaFormat = format switch
+        {
+            ImageFormat.Jpeg or ImageFormat.Jpg => SKEncodedImageFormat.Jpeg,
+            ImageFormat.Png => SKEncodedImageFormat.Png,
+            _ => throw new IncorrectValueException($"Unsupported image format: {format}")
+        };
+        using var encoded = currentBitmap.Encode(skiaFormat, 100) ?? throw new OperationException($"SkiaSharp cannot encode {format}");
+
+        using var outputFile = File.Create(path);
+        encoded.SaveTo(outputFile);
 
         return path;
     }
 
 
-    // Вспомогательные методы
+    // ////
+    // Вспомогательное и проверки
+    // ////
 
-    /// <summary>
-    /// Получение формата, требуемого текущей библиотекой
-    /// </summary>
-    private static SKEncodedImageFormat ImageFormatToSkFormat(ImageFormat format)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void ValidateIndexes(int y, int x)
     {
-        switch (format)
+        ObjectDisposedException.ThrowIf(_disposed, nameof(ScImage));
+        if (x < 0 || x >= Width || y < 0 || y >= Height)
+            throw new IndexOutOfRangeException($"Pixel ({x}, {y}) outside of {Width} x {Height}");
+    }
+
+    private void CopyPixelsTo(SKBitmap bitmap)
+    {
+        var newBitmapSpan = bitmap.GetPixelSpan();
+        int stride = bitmap.RowBytes;  // Шаг - по строкам матрицы пикселей
+
+        for (int y = 0; y < Height; y++)
+            MemoryMarshal.AsBytes(_pixels.AsSpan(y * Width, Width)).CopyTo(newBitmapSpan.Slice(y * stride, Width * 4));
+
+        bitmap.NotifyPixelsChanged();
+    }
+
+    // Позволяет получить в виде независимого массива byte (копия массива значений пикселей на текущий момент)
+    public byte[] GetRgbaBytes()
+    {
+        lock (_pixelsLock)
         {
-            case ImageFormat.Png:
-                return SKEncodedImageFormat.Png;
-            case ImageFormat.Jpeg:
-            case ImageFormat.Jpg:
-                return SKEncodedImageFormat.Jpeg;
-            case ImageFormat.Bmp:
-                return SKEncodedImageFormat.Bmp;
-            default:
-                return SKEncodedImageFormat.Png;
+            ObjectDisposedException.ThrowIf(_disposed, nameof(ScImage));
+            return MemoryMarshal.AsBytes(_pixels.AsSpan()).ToArray();
         }
     }
 
-    /// <summary>
-    /// Возвращает формат изображения по его расширению
-    /// </summary>
-    public ImageFormat GetFormat()
+    // Т.к. в Skia нет кодера BMP-кодера, запись формата BMP "вручную" - пишем заголовки BITMAPV4HEADER
+    private static void SaveBmp(SKBitmap bitmap, string path)
     {
-        var ext = System.IO.Path.GetExtension(_path);
-        switch (ext)
-        {
-            case ".png":
-                return ImageFormat.Png;
-            case ".jpeg":
-                return ImageFormat.Jpeg;
-            case ".jpg":
-                return ImageFormat.Jpg;
-            case ".bmp":
-                return ImageFormat.Bmp;
-        }
+        int size = Convert.ToInt32((long)bitmap.Width * bitmap.Height * 4);
+        using var writer = new BinaryWriter(File.Create(path));
 
-        throw new IncorrectValueException("Unknown image extension");
+        writer.Write((ushort)0x4D42);  // Сигнатура BMP
+        writer.Write(Convert.ToUInt32(122L + size));  // Размер файла (заголовки + пиксели)
+        writer.Write(0);  // Зарезервированные поля
+        writer.Write(122);  // Смещение до начала пикселей (размер заголовка BITMAPFILEHEADER + BITMAPV4HEADER)
+        writer.Write(108);  // Размер заголовка BITMAPV4HEADER
+        writer.Write(bitmap.Width);  // Ширина
+        writer.Write(-bitmap.Height);  // Высота (отрицательная, чтобы указать, что пиксели идут сверху вниз)
+        writer.Write((ushort)1);  // Количество цветовых плоскостей (1)
+        writer.Write((ushort)32);  // Глубина цвета (32 бита на пиксель)
+        writer.Write(3);  // Тип сжатия (BI_BITFIELDS, 3 - для указания масок цветов)
+        writer.Write(size);  // Размер изображения (в байтах)
+
+        for (int i = 0; i < 4; i++)  // Горизонтальное разрешение (пиксели на метр), 4 байта на каждое значение
+            writer.Write(0);
+
+        writer.Write(0x00FF0000u);  // Маска красного канала
+        writer.Write(0x0000FF00u);  // Маска зелёного канала
+        writer.Write(0x000000FFu);  // Маска синего канала
+        writer.Write(0xFF000000u);  // Маска альфа-канала
+        writer.Write(0x73524742u);  // Цветовое пространство (sRGB)
+        writer.Write(new byte[48]);  // Зарезервированные поля (48 байт)
+
+        var pixels = bitmap.GetPixelSpan();
+        var row = new byte[bitmap.Width * 4];
+
+        for (int y = 0; y < bitmap.Height; y++)
+        {
+            var input = pixels.Slice(y * bitmap.RowBytes, row.Length);
+
+            for (int x = 0; x < row.Length; x += 4)
+            {
+                // Переписываем в BGRA (из RGBA) для формата BMP
+                row[x] = input[x + 2];
+                row[x + 1] = input[x + 1];
+                row[x + 2] = input[x];
+                row[x + 3] = input[x + 3];
+            }
+
+            writer.Write(row);
+        }
+    }
+
+    public ImageFormat GetFormat() => System.IO.Path.GetExtension(_path)?.ToLowerInvariant() switch
+    {
+        ".png" => ImageFormat.Png,
+        ".jpeg" => ImageFormat.Jpeg,
+        ".jpg" => ImageFormat.Jpg,
+        ".bmp" => ImageFormat.Bmp,
+        _ => throw new IncorrectValueException("Unknown image extension")
+    };
+
+
+    public void Dispose()
+    {
+        Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    protected virtual void Dispose(bool disposing)
+    {
+        if (!disposing)
+            return;
+
+        lock (_pixelsLock)
+        {
+            if (_disposed)
+                return;
+
+            WaitForBlockers();
+            _disposed = true;
+            _pixels = [];
+        }
     }
 }

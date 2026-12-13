@@ -1,4 +1,5 @@
-﻿using StegoRevealer.StegoCore.CommonLib.ScTypes;
+﻿using System.Text.Json.Serialization;
+using StegoRevealer.StegoCore.CommonLib.ScTypes;
 using StegoRevealer.StegoCore.Logger;
 
 namespace StegoRevealer.StegoCore.AnalysisMethods.KochZhaoAnalysis;
@@ -8,6 +9,8 @@ namespace StegoRevealer.StegoCore.AnalysisMethods.KochZhaoAnalysis;
 /// </summary>
 public class KzhaResult : LoggedResult, ILoggedAnalysisResult
 {
+    public const int MinimumDetectedBits = 16;
+
     /// <inheritdoc/>
     public LoggedResult AsLog()
     {
@@ -16,12 +19,27 @@ public class KzhaResult : LoggedResult, ILoggedAnalysisResult
 
 
     /// <summary>
+    /// Cпособ поиска области
+    /// </summary>
+    public KzhaSearchMethod SearchMethod { get; set; } = KzhaSearchMethod.Hybrid;
+
+    /// <summary>
+    /// Минимальный порог обнаружения
+    /// </summary>
+    public double DetectionLevel { get; set; }
+
+    /// <summary>
     /// Найден ли подозрительный интервал
     /// </summary>
     public bool SuspiciousIntervalIsFound { get; set; } = false;
+
+    /// <summary>
+    /// Длина наибольшего найденного интервала, не проходящего порог для определения детектирования
+    /// </summary>
+    public int? ShortIntervalBits { get; internal set; }
     
     /// <summary>
-    /// Вычисленный порог скрытия
+    /// Оценка порога скрытия
     /// </summary>
     public double Threshold { get; set; }
 
@@ -43,6 +61,7 @@ public class KzhaResult : LoggedResult, ILoggedAnalysisResult
     /// <summary>
     /// Граница (индексы блоков) подозрительного интервала
     /// </summary>
+    [JsonConverter(typeof(KzhaIntervalJsonConverter))]
     public (int leftInd, int rightInd)? SuspiciousInterval { get; set; }
 
     /// <summary>

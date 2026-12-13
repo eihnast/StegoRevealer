@@ -21,13 +21,19 @@
 			  ColumnDefinitions="*,20,*" RowDefinitions="*,80">
 
 			<!-- Левая панель выбора изображения -->
-			<StackPanel Orientation="Vertical" HorizontalAlignment="Stretch"
-						Grid.Column="0" Grid.Row="0">
-				<DockPanel HorizontalAlignment="Stretch" LastChildFill="True">
+			<Grid Grid.Column="0" Grid.Row="0" VerticalAlignment="Top">
+				<Grid.RowDefinitions>
+					<RowDefinition Height="*" MinHeight="40"/>
+					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto"/>
+				</Grid.RowDefinitions>
+
+				<DockPanel Grid.Row="0" HorizontalAlignment="Stretch" LastChildFill="True">
 					<Button Name="LoadImageButton" Content="{Binding L[Common.ChooseImage]}"
 							DockPanel.Dock="Left"
 							Height="40" Padding="15 0" Margin="0"
-							VerticalAlignment="Center" HorizontalAlignment="Stretch"
+							VerticalAlignment="Top" HorizontalAlignment="Stretch"
 							HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
 							Click="LoadImageButton_Click"/>
 					<TextBox Name="ImagePathLabel" Text="{Binding Path=ImagePath}"
@@ -42,11 +48,11 @@
 						</ToolTip.Tip>
 					</TextBox>
 				</DockPanel>
-				<Image Name="ImagePreview" Source="{Binding Path=DrawnImageSource}"
+				<Image Name="ImagePreview" Grid.Row="1" Source="{Binding Path=DrawnImageSource}"
 					   Margin="10"
 					   MaxWidth="{Binding Path=ImagePreviewMaxWidth}"
 					   MaxHeight="{Binding Path=ImagePreviewMaxHeight}"/>
-				<DockPanel HorizontalAlignment="Center" IsVisible="{Binding Path=HasLoadedImage}">
+				<DockPanel Grid.Row="2" HorizontalAlignment="Center" IsVisible="{Binding Path=HasLoadedImage}">
 					<TextBox Text="{Binding L[Common.Image.Width], StringFormat='{}{0}:'}"
 							 DockPanel.Dock="Left" HorizontalContentAlignment="Stretch"
 							 Classes="ImagePathTb" IsEnabled="False"
@@ -68,7 +74,7 @@
 							 FontStyle="Normal"
 							 HorizontalAlignment="Stretch"/>
 				</DockPanel>
-				<DockPanel HorizontalAlignment="Center" IsVisible="{Binding Path=HasResults}" LastChildFill="False">
+				<DockPanel Grid.Row="3" HorizontalAlignment="Center" IsVisible="{Binding Path=HasResults}" LastChildFill="False">
 					<Button Name="LoadedImageBtn" Content="{Binding L[Common.LoadedImageTitle]}"
 							DockPanel.Dock="Left"
 							Height="30" Padding="15 0" Margin="0 0 10 0"
@@ -82,7 +88,7 @@
 							HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
 							Click="CoveredImageBtn_Click"/>
 				</DockPanel>
-			</StackPanel>
+			</Grid>
 			<!-- / Левая панель выбора изображения -->
 
 			<!-- Правая панель выбора параметров встраивания и результатов -->
@@ -245,7 +251,7 @@
 											Click="RemoveLoadedData_Click">
 										<PathIcon Data="{StaticResource IconTrash}"/>
 									</Button>
-									<TextBox Name="DataPathLabel" Text="{Binding Path=DataPath}"
+									<TextBox Name="DataPathLabel" Text="{Binding Path=DataPath}" Height="40"
 											 DockPanel.Dock="Left" HorizontalContentAlignment="Stretch"
 											 Classes="ImagePathTb" IsEnabled="False"
 											 HorizontalAlignment="Stretch"

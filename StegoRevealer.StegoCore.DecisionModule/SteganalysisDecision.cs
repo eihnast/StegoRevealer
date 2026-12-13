@@ -8,7 +8,8 @@ public static class SteganalysisDecision
         return new SteganalysisDecisionResult
         {
             IsHidingDetected = predict.PredictedLabel,
-            Probability = predict.Probability
+            Score = predict.Score,
+            Probability = float.IsFinite(predict.Probability) ? predict.Probability : null
         };
     }
 }

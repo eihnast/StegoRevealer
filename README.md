@@ -23,7 +23,7 @@ StegoRevealer - стегоаналитический детектор, пред�
 * `FAN` (Fast Additive Noise / HCF-COM);
 * `CKZhA` (Consecutive Koch-Zhao Attack): Атака на последовательное встраивание по методу КохаЖао (метод Белима и Вильховского);
 * `ZCA` (Zhilkin Compression Analysis): Метод анализа поведения при сжатии данных (метод Жилкина, Меленцовой и Рябко);
-* Методика комплексного статистического стегоанализа (бинарный классификатор, формирующий вывод на основе вычисления оценок CSA, RS, CKZhA, абсолютных оценок качества изображения (шум, резкость, размытость, контраст, энтропия Шеннона, энтропия Реньи) и размера изображения)
+* Методика комплексного статистического стегоанализа (бинарный классификатор, формирующий вывод о наличии встраивания в НЗБ на основе вычисления оценок CSA, RS, CKZhA, абсолютных оценок качества изображения (шум, резкость, размытость, контраст, энтропия Шеннона, энтропия Реньи) и размера изображения).
 
 #### Поддерживаемые ОС:
 * Windows 10 / Windows 11 (.exe, протестирован в: Windows 11 24H2, Windows 11 25H2)
@@ -68,19 +68,37 @@ StegoRevelaer предоставляет некоторые базовые во�
 
 После осуществления встраивания при помощи кнопок под изображением можно визуально оценить изменения и сравнить изображения до и после встраивания для оценки величины искажений, внесённых встраиванием.
 
+## Командная строка
+
+Для анализа без запуска интерфейса можно использовать `StegoRevealerCLI` или передачу аргументов `StegoRevealer`.
+
+```text
+StegoRevealerCLI sa image.png
+StegoRevealerCLI sa --chi --rs first.png second.bmp
+StegoRevealerCLI sa --kzha image.png
+```
+
+По умолчанию и при указании `--all` выполняются CSA, RS, CKZhA, расчёт оценок качества и комплексный анализ. Для отдельных методов служат флаги `--chi` (`-c`), `--rs` (`-r`) и `--kzha` (`-k`).
+
+Код завершения 0 означает, что обработка прошла успешно. На однотонном изображении данных для комплексного вывода может быть недостаточно. В таком случае выводятся доступные оценки. При ошибке анализа, в т.ч. на работе модели принятия решений, возвращается код 1. При отмене через Ctrl+C возвращается 130.
+
 ## API
 
 <img align="right" width="100" src="Docs/APILogo.png">
 
 Программа выпускается также в форме сервера API. Конфигурация сервера API хранится в файле ``StegoRevealerApiSettings.json``.
 
-По умолчанию сервер запускается на порте 11038 (HTTP) и 11040 (HTTPS).
+По умолчанию сервер слушает `http://localhost:11038`. HTTPS включается параметром `EnableHttps`. Для него по умолчанию задан адрес `https://localhost:11040`.
 
 Помимо отдельного исполняемого файла, поставляемого с релизами программы, запуск сервера API может быть осуществлён из графического интерфейса программы.
 
 <img align="center" src="Docs/GuiApiWindow.png">
 
 В данном окне интерфейса можно изменить настройки сервера API, выполнить его запуск/остановку, а также отслеживать логи, которые пишет процесс сервера.
+
+В поле «Максимум одновременных анализов» задаётся число запросов, которые сервер может обрабатывать одновременно (от 1 до 64). По умолчанию допускается по два запроса на логический процессор, но не более 32 запросов одновременно. Остальные запросы ожидают в очереди до загрузки изображения.
+
+Значение сохраняется в параметре ``MaxConcurrentAnalyses`` файла ``StegoRevealerApiSettings.json`` и применяется при следующем запуске сервера.
 
 ### Методы API
 
@@ -118,13 +136,12 @@ StegoRevelaer предоставляет некоторые базовые во�
 
 ## Параметры методов стегоанализа
 
-Все указанные параметры могут быть переданы в теле соответствующих POST-запросов в формате JSON.
+Ниже приведены параметры POST-запросов. В графическом интерфейсе доступна часть настроек.
 
-Также данные параметры настраиваются в графическом интерфейсе десктопного приложения.
+В JSON необходимо указывать числа для перечислений, кроме `SearchMethod` у CKZhA, который также принимает строковые имена. Например, `{"imageUrl":"C:/images/sample.png","traverseType":1,"blockWidth":1,"blockHeight":480,"channels":[0,1,2]}` задаёт для CSA обход по столбцам изображения высотой 480 пикселей. Направление меняет порядок обхода блоков, их размеры задаются отдельно.
 
-Общие типы:
-* `TraverseType`: `Horizontal` / `Vertical` - тип обхода матрицы пикселей;
-* `Channels`: `Red`, `Green`, `Blue` - цветовые каналы.
+* `TraverseType` равен 0 для горизонтального обхода и 1 для вертикального.
+* В `Channels` числам 0, 1, 2 соответствуют красный, зелёный и синий каналы.
 
 ### CSA
 
@@ -132,9 +149,10 @@ StegoRevelaer предоставляет некоторые базовые во�
 | ------------------------------ | ---------------- | ----------------------------------------------------------------- | ---------------------  |
 | `Visualize`                    | `bool`           | Визуализировать подозрительную область                            | `false`                |
 | `TraverseType`                 | Тип обхода       | Тип обхода матрицы пикселей                                       | `Horizontal`           |
-| `UseSeparateChannelsCalc`      | `bool`           | Применять ли алгоритм по отдельности для каждого канала           | `true`                 |
+| `UseSeparateChannelsCalc`      | `bool`           | Применять ли алгоритм по отдельности для каждого канала           | `false`                 |
 | `UseUnitedCnum`                | `bool`           | Считать ли общее количество интенсивности цветов без учёта канала | `true`                 |
 | `UsePreviousCnums`             | `bool`           | Использовать ли режим подсчёта с накоплением                      | `true`                 |
+| `NormalizeExpectedFrequencies` | `bool`           | Нормировать ожидаемые частоты по сумме наблюдаемых частот          | `true`                 |
 | `ExcludeZeroPairs`             | `bool`           | Исключать ли из анализа пары, где ожидаемая частота цвета = 0     | `true`                 |
 | `UseUnifiedCategories`        | `bool`           | Объединять ли низкочастотные категории                            | `true`                 |
 | `UnifyingCategoriesThreshold` | `int`            | Верхний порог частот для объединения                              | 4                      |
@@ -142,6 +160,8 @@ StegoRevelaer предоставляет некоторые базовые во�
 | `Channels`                     | Массив каналов   | Анализируемые каналы                                              | `Red`, `Green`, `Blue` |
 | `BlockWidth`                   | `int`            | Ширина анализируемого блока                                       | Ширина изображения     |
 | `BlockHeight`                  | `int`            | Высота анализируемого блока                                       | 1                      |
+
+Если у CSA нет пригодных для расчёта блоков, ответ содержит `hasVolumeEstimate = false` и `messageRelativeVolume = null`.
 
 ### RS
 
@@ -161,20 +181,23 @@ StegoRevelaer предоставляет некоторые базовые во�
 | `Channels`                     | Массив каналов   | Анализируемые каналы                                                                    | `Red`, `Green`, `Blue` |
 | `UseDoubleDirection`           | `bool`           | Выполнять двухпроходный алгоритм (с горизонтальным и вертикальным направлением анализа) | `true`                 |
 
-* `MethodVersion`: `Original` / `StegExpose` - версия метода SPA (из оригинальной статьи или из реализации в StegExpose);
-* `Direction`: `Horizontal` / `Vertical` / `Diagonal` - направление выбора пар пикселей.
+* Для `MethodVersion`: 0 для Original и 1 для StegExpose.
+* Для `Direction`: 0 для горизонтали, 1 для вертикали и 2 для диагонали.
 
 ### FAN
 
 | Имя параметра                  | Тип              | Описание                  | Значение по умолчанию  |
 | ------------------------------ | ---------------- | ------------------------- | ---------------------- |
-| `Threshold`                    | `double`         | Пороговое значение        | 3.401714170610843      |
+| `Threshold`                    | `double`         | Пороговое значение        | 7.152006360726015      |
+
+FAN рассчитан на RGB. Для изображения с полностью совпадающими каналами R, G и B метод возвращает `methodSuccessful = false`.
 
 ### CKZhA
 
 | Имя параметра                  | Тип                       | Описание                                                                                  | Значение по умолчанию        |
 | ------------------------------ | ------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------- |
-| `Threshold`                    | `double`                  | Минимальный порог разницы коэффициентов, превышение служит сигналом о наличии встраивания | 20                           |
+| `SearchMethod` | Способ поиска | `Hybrid`, `Original` или `StegAnalyzer` | `Hybrid` |
+| `Threshold`                    | `double`                  | Минимальный уровень принятия решения | 20                           |
 | `CutCoefficient`               | `double`                  | Порог отсечки для массива значений разности между dct-коэффициентами                      | 0.35                         |
 | `TraverseType`                 | Тип обхода                | Тип обхода матрицы пикселей                                                               | `Horizontal`                 |
 | `Channels`                     | Массив каналов            | Анализируемые каналы                                                                      | `Blue`                       |
@@ -182,25 +205,27 @@ StegoRevelaer предоставляет некоторые базовые во�
 | `TryToExtract`                 | `bool`                    | Пробовать извлечь информацию автоматически                                                | `true`                       |
 | `LoggingCSequences`            | `bool`                    | Включить логирование полных последовательностей cSequence                                 | `false`                      |
 
-* `AnalysisCoeffs`: массив кортежей типа `(int, int)`, указывающих на индексы коэффициентов матриц ДКП (левый верхний коэффициент имеет индексы `(0, 0)`).
+* В `AnalysisCoeffs` передаются пары индексов с нуля, например `[{"item1":2,"item2":3},{"item1":2,"item2":4},{"item1":3,"item2":4}]`.
+* Границы `leftInd` и `rightInd` включены в интервал и отсчитываются от нуля. Участки короче 16 бит дают диагностический признак `shortIntervalBits`. Поле `detectionLevel` используется при обнаружении, `threshold` определяет оценку порога встраивания.
 
 ### ZCA
 
-| Имя параметра                  | Тип              | Описание                                                          | Значение по умолчанию        |
-| ------------------------------ | ---------------- | ----------------------------------------------------------------- | ---------------------------- |
-| `TraverseType`                 | Тип обхода       | Тип обхода матрицы пикселей                                       | `Horizontal`                 |
-| `Channels`                     | Массив каналов   | Анализируемые каналы                                              | `Red`, `Green`, `Blue`       |
-| `CompressingAlgorithm`         | Метод сжатия     | Используемый метод сжатия                                         | `ZIP`                        |
-| `RatioThreshold`               | `double`         | Порог средней разности степени сжатия для определения встраивания | 0.008                        |
-| `UseOverallCompression`        | `bool`           | Использовать ли сжатие всего изображения (а не поканально)        | `true`                       |
-| `BlockWidth`                   | `int`            | Ширина анализируемого блока                                       | 16                           |
-| `BlockHeight`                  | `int`            | Высота анализируемого блока                                       | 16                           |
-
-* `CompressingAlgorithm`: `ZIP` / `BZIP2` / `GZIP` - используемый метод сжатия.
+| Имя параметра | Тип | Назначение | По умолчанию |
+| --- | --- | --- | --- |
+| `Channels` | `int[]` | Каналы | `[0,1,2]` |
+| `CompressingAlgorithm` | `int` | 0 для ZIP, 1 для BZIP2, 2 для GZIP | 0 |
+| `CompressionDifferenceThreshold` | `double` | Порог абсолютной разницы размеров сжатых данных, делённой на исходный размер блока | 0.024 |
+| `CombineChannels` | `bool` | Обрабатывать выбранные каналы совместно | `true` |
+| `UseAutomaticBlockSize` | `bool` | Подбирать размер блока автоматически | `true` |
+| `AutomaticTargetBlockCount` | `int` | Целевое число блоков | 1024 |
+| `MinimumAutomaticBlockSize` | `int` | Нижняя граница автоматического размера | 16 |
+| `MaximumAutomaticBlockSize` | `int` | Верхняя граница автоматического размера | 64 |
+| `BlockWidth`, `BlockHeight` | `int` | Ширина и высота при выключенном автоматическом подборе | 16, 16 |
+| `RandomSeed` | `int?` | Фиксированный seed для повторяемости | `null` |
 
 ### Методика комплексного статистического стегоанализа
 
-Специфические параметры методы отсутствуют
+Специфические параметры метода отсутствуют.
 
 ### Примеры запросов и ответов API
 
@@ -212,42 +237,40 @@ GET http://localhost:11038/api/sa/getDecision?path=e:\img1.png&verboseResult=tru
 ```json
 {
     "isHidingDetected": false,
+    "methodSuccessful": true,
     "steganalysisResult": {
         "chiSquareHorizontalResult": {
-            "messageRelativeVolume": 0.03756906077348066,
-            "messageRelativeVolumesByChannels": {
-                "Red": 0.03756906077348066,
-                "Green": 0.03756906077348066,
-                "Blue": 0.03756906077348066
-            },
-            "elapsedTime": 1171,
+            "messageRelativeVolume": 0.0029296875,
+            "hasVolumeEstimate": true,
+            "messageRelativeVolumesByChannels": null,
+            "elapsedTime": 73,
             "hasErrors": false,
             "methodSuccessful": true
         },
         "chiSquareVerticalResult": {
-            "messageRelativeVolume": 0.03756906077348066,
-            "messageRelativeVolumesByChannels": {
-                "Red": 0.03756906077348066,
-                "Green": 0.03756906077348066,
-                "Blue": 0.03756906077348066
-            },
-            "elapsedTime": 1207,
+            "messageRelativeVolume": 0.008684863523573201,
+            "hasVolumeEstimate": true,
+            "messageRelativeVolumesByChannels": null,
+            "elapsedTime": 25,
             "hasErrors": false,
             "methodSuccessful": true
         },
         "rsResult": {
-            "messageRelativeVolume": 0.04891949547753832,
+            "messageRelativeVolume": 0.0391917562553841,
             "messageRelativeVolumesByChannels": {
-                "Red": 0.04931201359356092,
-                "Green": 0.0629869137533115,
-                "Blue": 0.03445955908574254
+                "Red": 0.020577955774934858,
+                "Green": 0.01539764022851316,
+                "Blue": 0.08159967276270427
             },
-            "elapsedTime": 1174,
+            "elapsedTime": 88,
             "hasErrors": false,
             "methodSuccessful": true
         },
         "kzhaHorizontalResult": {
+            "searchMethod": "Hybrid",
+            "detectionLevel": 0,
             "suspiciousIntervalIsFound": false,
+            "shortIntervalBits": 8,
             "threshold": 0,
             "coefficients": {
                 "firstIndex": 2,
@@ -258,12 +281,15 @@ GET http://localhost:11038/api/sa/getDecision?path=e:\img1.png&verboseResult=tru
             "messageBitsVolume": 0,
             "extractedData": null,
             "suspiciousInterval": null,
-            "elapsedTime": 986,
+            "elapsedTime": 118,
             "hasErrors": false,
             "methodSuccessful": true
         },
         "kzhaVerticalResult": {
+            "searchMethod": "Hybrid",
+            "detectionLevel": 0,
             "suspiciousIntervalIsFound": false,
+            "shortIntervalBits": 8,
             "threshold": 0,
             "coefficients": {
                 "firstIndex": 2,
@@ -274,30 +300,48 @@ GET http://localhost:11038/api/sa/getDecision?path=e:\img1.png&verboseResult=tru
             "messageBitsVolume": 0,
             "extractedData": null,
             "suspiciousInterval": null,
-            "elapsedTime": 986,
+            "elapsedTime": 11,
             "hasErrors": false,
             "methodSuccessful": true
         },
         "statmResult": {
-            "noiseValue": 24.422111332221387,
-            "sharpnessValue": 82.5,
-            "blurValue": 0.43435297405369355,
-            "contrastValue": 0.7423836637778976,
+            "noiseValue": 1.30301657901922,
+            "sharpnessValue": 157,
+            "blurValue": 0.35881517136103924,
+            "contrastValue": 3.6334156056968845,
             "entropyValues": {
-                "shennon": 7.58329440639484,
+                "shennon": 7.519705718949342,
                 "vaida": 0,
                 "tsallis": 0,
-                "renyi": 7.553087210270699,
+                "renyi": 7.4937662710985755,
                 "havard": 0
             },
-            "elapsedTime": 1350,
+            "elapsedTime": 287,
             "hasErrors": false,
             "methodSuccessful": true
         },
-        "pixelsNum": 814500,
+        "pixelsNum": 825344,
+        "decisionFeatures": {
+            "chiSquareHorizontalVolume": 0.0029296875,
+            "chiSquareVerticalVolume": 0.008684863523573201,
+            "rsVolume": 0.0391917562553841,
+            "kzhaHorizontalThreshold": 0,
+            "kzhaHorizontalMessageBitVolume": 0,
+            "kzhaVerticalThreshold": 0,
+            "kzhaVerticalMessageBitVolume": 0,
+            "noiseValue": 1.30301657901922,
+            "sharpnessValue": 157,
+            "blurValue": 0.35881517136103924,
+            "contrastValue": 3.6334156056968845,
+            "entropyShennonValue": 7.519705718949342,
+            "entropyRenyiValue": 7.4937662710985755,
+            "pixelsNumber": 825344
+        },
+        "insufficientData": false,
         "isHidingDetected": false,
-        "decisionProbability": 0.3095238208770752,
-        "elapsedTime": 1379,
+        "decisionScore": -105.49830627441406,
+        "decisionProbability": null,
+        "elapsedTime": 855,
         "hasErrors": false,
         "methodSuccessful": true
     }

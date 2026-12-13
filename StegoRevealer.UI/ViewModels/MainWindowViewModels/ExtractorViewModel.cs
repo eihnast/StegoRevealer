@@ -126,7 +126,7 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
         }
     }
     private bool _randomModeSelected = false;
-    
+
     /// <summary>
     /// Значение ключа ГПСЧ для НЗБ
     /// </summary>
@@ -359,7 +359,15 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
     public Bitmap? DrawnImageSource
     {
         get => _drawedImageSource;
-        private set => this.RaiseAndSetIfChanged(ref _drawedImageSource, value);
+        private set
+        {
+            var previous = _drawedImageSource;
+            this.RaiseAndSetIfChanged(ref _drawedImageSource, value);
+
+            // Удаляем старое
+            if (!ReferenceEquals(previous, value))
+                previous?.Dispose();
+        }
     }
     private Bitmap? _drawedImageSource;  // Источник для отображения
 
@@ -416,7 +424,7 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
             DrawCurrentImage();  // Обновит изображение, отображаемое на форме
             return true;
         }
-        catch 
+        catch
         {
             CommonLogger.LogError($"Не удалось создать обработчик изображния '{path}'");
             ImagePath = string.Empty;
@@ -486,6 +494,10 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
     /// </summary>
     public async Task TrySaveExtractedText()
     {
+        string? extractedText = CurrentResults?.ExtractedMessage;
+        if (string.IsNullOrEmpty(extractedText))
+            return;
+
         var topLevel = TopLevel.GetTopLevel(_mainWindowViewModel.MainWindow);
         if (topLevel is null)
             return;
@@ -501,11 +513,11 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
             SuggestedFileName = (CurrentImage?.ImgName ?? string.Empty) + "_extracted"
         });
 
-        if (file is not null && !string.IsNullOrEmpty(CurrentResults?.ExtractedMessage))
+        if (file is not null)
         {
             await using var stream = await file.OpenWriteAsync();
             using var streamWriter = new StreamWriter(stream);
-            await streamWriter.WriteLineAsync(CurrentResults.ExtractedMessage);
+            await streamWriter.WriteAsync(extractedText);
 
             CommonLogger.LogInfo($"Saved file with raw extracted text: '{file.Path.LocalPath}'");
         }
@@ -515,7 +527,7 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
     /// <summary>
     /// Запуск процесса извлечения для указанных выбранных методов
     /// </summary>
-    public void StartExtraction()
+    public async Task StartExtraction()
     {
         CommonLogger.LogInfo("Starting extraction");
         UpdateParameters();
@@ -536,7 +548,7 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
             extractor.Params.StartPixels = _lsbParameters.StartPixels;
             extractor.Params.TraverseType = _lsbParameters.TraverseType;
 
-            var lsbResult = extractor.Extract() as LsbExtractResult;
+            var lsbResult = await Task.Run(() => extractor.Extract()) as LsbExtractResult;
             results.ExtractedMessage = lsbResult?.ResultData ?? string.Empty;
         }
         else if (MethodKzSelected && _kzhParameters is not null)  // Извлечение по Коха-Жао
@@ -548,7 +560,7 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
             extractor.Params.StartBlocks = _kzhParameters.StartBlocks;
             extractor.Params.TraverseType = _kzhParameters.TraverseType;
 
-            var kzResult = extractor.Extract() as KochZhaoExtractResult;
+            var kzResult = await Task.Run(() => extractor.Extract()) as KochZhaoExtractResult;
             results.ExtractedMessage = kzResult?.ResultData ?? string.Empty;
         }
 

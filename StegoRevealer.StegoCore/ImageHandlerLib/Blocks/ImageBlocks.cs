@@ -8,8 +8,8 @@ public class ImageBlocks
     private readonly ImageBlocksParameters _parameters;  // Параметры для разбиения на блоки
     private ImageHandler _img;  // Изображение
 
-    // Матрица блоков: хранятся индексы левого верхнего и правого нижнего пикселя каждого блока
-    private BlockCoords[,] _blocksMatrix;
+    private int _blockWidth;
+    private int _blockHeight;
 
 
     /// <summary>
@@ -23,8 +23,10 @@ public class ImageBlocks
     /// </summary>
     public int BlocksInColumn { get; private set; } = 0;
 
-    public int BlockWidth { get => _parameters.BlockWidth; }
-    public int BlockHeight { get => _parameters.BlockHeight; }
+    public int BlockWidth => _blockWidth;
+
+    public int BlockHeight => _blockHeight;
+
     public ImageHandler Image { get => _img; }
 
 
@@ -34,14 +36,12 @@ public class ImageBlocks
     public int BlocksNum { get { return BlocksInColumn * BlocksInRow; } }
 
 
-    #pragma warning disable CS8618 // Поле, не допускающее значения NULL, должно содержать значение, отличное от NULL, при выходе из конструктора. Возможно, стоит объявить поле как допускающее значения NULL.
     public ImageBlocks(ImageBlocksParameters parameters)
     {
         _parameters = parameters;
         _img = _parameters.Image;
         UpdateMatrix();
     }
-    #pragma warning restore CS8618 // Поле, не допускающее значения NULL, должно содержать значение, отличное от NULL, при выходе из конструктора. Возможно, стоит объявить поле как допускающее значения NULL.
 
 
     /// <summary>
@@ -51,6 +51,14 @@ public class ImageBlocks
     {
         if (updateImage)
             _img = _parameters.Image;
+
+        if (_parameters.BlockWidth < 1)
+            throw new ArgumentOutOfRangeException(nameof(_parameters.BlockWidth));
+        if (_parameters.BlockHeight < 1)
+            throw new ArgumentOutOfRangeException(nameof(_parameters.BlockHeight));
+
+        _blockWidth = _parameters.BlockWidth;
+        _blockHeight = _parameters.BlockHeight;
 
         // Размеры матрицы блоков
         BlocksInRow = _img.Width / _parameters.BlockWidth;
@@ -65,24 +73,6 @@ public class ImageBlocks
                 BlocksInColumn++;
         }
 
-        // Формирование матрицы блоков
-        _blocksMatrix = new BlockCoords[BlocksInColumn, BlocksInRow];
-        Parallel.For(0, BlocksInColumn, y =>
-        {
-            for (int x = 0; x < BlocksInRow; x++)
-            {
-                // Левая верхняя координата всегда существует при обходе
-                // Но если блок последний, его реальная ширина и длина могут быть меньше BlockHeight и BlockWidth -
-                // в том случае, если выключен OnlyWholeBlocks
-
-                var lt = new Sc2DPoint(y * _parameters.BlockHeight, x * _parameters.BlockWidth);
-                var rd = new Sc2DPoint(
-                    Math.Min(lt.Y + _parameters.BlockHeight - 1, _img.Height - 1),
-                    Math.Min(lt.X + _parameters.BlockWidth - 1, _img.Width - 1)
-                    );
-                _blocksMatrix[y, x] = new BlockCoords(lt, rd);
-            }
-        });
     }
 
 
@@ -93,7 +83,21 @@ public class ImageBlocks
     /// </summary>
     public BlockCoords this[int y, int x]
     {
-        get { return _blocksMatrix[y, x]; }
+        get
+        {
+            if (y < 0 || y >= BlocksInColumn || x < 0 || x >= BlocksInRow)
+                throw new IndexOutOfRangeException();
+
+            // Левая верхняя координата всегда существует при обходе
+            // Но если блок последний, его реальная ширина и длина могут быть меньше BlockHeight и BlockWidth -
+            // в том случае, если выключен OnlyWholeBlocks
+            var lt = new Sc2DPoint(y * _blockHeight, x * _blockWidth);
+            var rd = new Sc2DPoint(
+                Math.Min(lt.Y + _blockHeight, _img.Height) - 1,
+                Math.Min(lt.X + _blockWidth, _img.Width) - 1);
+
+            return new BlockCoords(lt, rd);
+        }
     }
 
 
@@ -105,9 +109,9 @@ public class ImageBlocks
         {
             for (int j = 0; j < block.GetLength(1); j++)
             {
-                var pixel = new ScPixel();
-                foreach (var channel in channels)
-                    pixel[(int)channel] = block[i, j, (int)channel];
+                var pixel = new ScPixel(0, 0, 0);
+                for (int channelIndex = 0; channelIndex < channels.Count; channelIndex++)
+                    pixel[(int)channels[channelIndex]] = block[i, j, channelIndex];
                 list.Add(pixel);
             }
         }
@@ -122,11 +126,13 @@ public class ImageBlocks
         GetBlockByBlockIndexes(imageBlocks, new Sc2DPoint() { Y = blockIndexes.y, X = blockIndexes.x }, channels);
     public static byte[,] GetOneChannelBlockByBlockIndexes(ImageBlocks imageBlocks, Sc2DPoint blockIndexes, ImgChannel channel)
     {
-        var rawBlock = BlocksTraverseHelper.GetBlockByIndexes(blockIndexes, imageBlocks, new UniqueList<ImgChannel>() { channel });
-        var block = new byte[rawBlock.GetLength(0), rawBlock.GetLength(1)];
-        for (int i = 0; i < rawBlock.GetLength(0); i++)
-            for (int j = 0; j < rawBlock.GetLength(1); j++)
-                block[i, j] = rawBlock[i, j, 0];
+        var bounds = imageBlocks[blockIndexes.Y, blockIndexes.X];
+        var block = new byte[bounds.Rd.Y - bounds.Lt.Y + 1, bounds.Rd.X - bounds.Lt.X + 1];
+
+        for (int y = 0; y < block.GetLength(0); y++)
+            for (int x = 0; x < block.GetLength(1); x++)
+                block[y, x] = imageBlocks.Image.ImgArray[bounds.Lt.Y + y, bounds.Lt.X + x, (int)channel];
+
         return block;
     }
     public static byte[,] GetOneChannelBlockByBlockIndexes(ImageBlocks imageBlocks, (int y, int x) blockIndexes, ImgChannel channel) =>

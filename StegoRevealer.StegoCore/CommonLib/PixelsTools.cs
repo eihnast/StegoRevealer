@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using StegoRevealer.StegoCore.CommonLib;
+using System.Collections;
 using StegoRevealer.StegoCore.AnalysisMethods.StatisticalMetrics.Entities;
 using StegoRevealer.StegoCore.CommonLib.Entities;
 using StegoRevealer.StegoCore.CommonLib.Exceptions;
@@ -42,12 +43,10 @@ public static class PixelsTools
         0b0111_1111,
         0b1111_1111
     };
-
     /// <summary>
-    /// Инвертирование НЗБ (наименьших значащих бит)
+    /// Инвертирование указанного числа младших битов (от 0 до 8), возвращает новое значение
     /// </summary>
-    public static byte InvertLsb(byte value, int lsbNum = 1) => (byte)(value ^ LsbMasks[lsbNum]);
-
+    public static byte InvertLsb(byte value, int lsbNum = 1) => ApplyLsbMask(value, GetLsbMask(lsbNum));
     /// <summary>
     /// Инвертирование НЗБ по ссылке (меняет переданный byte)
     /// </summary>
@@ -72,6 +71,50 @@ public static class PixelsTools
         value = InvertLsb(value, lsbNum);
     }
 
+    /// <summary>Возвращает копию пикселя с инвертированными НЗБ</summary>
+    public static ScPixel InvertLsb(ScPixel value, int lsbNum = 1) => ApplyLsbMask(value, GetLsbMask(lsbNum));
+
+    /// <summary>Инвертирует НЗБ</summary>
+    public static void InvertLsb(Span<byte> values, int lsbNum = 1)
+    {
+        byte mask = GetLsbMask(lsbNum);
+        for (int i = 0; i < values.Length; i++)
+            values[i] = ApplyLsbMask(values[i], mask);
+    }
+
+    /// <summary>Обрезает значения до [0..255] и инвертирует НЗБ</summary>
+    public static void InvertLsb(Span<int> values, int lsbNum = 1)
+    {
+        byte mask = GetLsbMask(lsbNum);
+        for (int i = 0; i < values.Length; i++)
+            values[i] = ApplyLsbMask(values[i].ToByte(), mask);
+    }
+
+    /// <summary>Инвертирует НЗБ всех каналов</summary>
+    public static void InvertLsb(Span<ScPixel> values, int lsbNum = 1)
+    {
+        byte mask = GetLsbMask(lsbNum);
+        for (int i = 0; i < values.Length; i++)
+            values[i] = ApplyLsbMask(values[i], mask);
+    }
+
+    private static byte GetLsbMask(int lsbNum)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(lsbNum);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(lsbNum, 8);
+        return LsbMasks[lsbNum];
+    }
+
+    private static byte ApplyLsbMask(byte value, byte mask) => (byte)(value ^ mask);
+
+    private static ScPixel ApplyLsbMask(ScPixel value, byte mask)
+    {
+        value.Red = ApplyLsbMask(value.Red, mask);
+        value.Green = ApplyLsbMask(value.Green, mask);
+        value.Blue = ApplyLsbMask(value.Blue, mask);
+        value.Alpha = ApplyLsbMask(value.Alpha, mask);
+        return value;
+    }
 
     /// <summary>
     /// Установка определённых значений для НЗБ<br/>
@@ -141,26 +184,14 @@ public static class PixelsTools
     /// <returns></returns>
     public static byte[] GetIntervalWithNeighbourhood(ImageHandler img, ImageHorizontalIntervalInfo interval, int neighbourhoodLength = 2)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(neighbourhoodLength);
+
         int intervalLength = interval.IntervalEndId - interval.IntervalStartId + 1;  // LeftLack: 2 - 0 + 1 = 3 | RightLack: 12 - 10 + 1 = 3
-        var imgArray = img.ImgArray;
         var channelId = (int)(interval.ImgChannel ?? ImgChannel.Red);
 
         var values = new byte[intervalLength + neighbourhoodLength * 2];  // LeftLack: [7] | RightLack: [7]
-        int startInd = interval.IntervalStartId - neighbourhoodLength;  // LeftLack: 0 - 2 = -2 | RightLack: 8
-        int endInd = interval.IntervalEndId + neighbourhoodLength;  // LeftLack: 2 + 2 = 4 | RightLack: 14
-
-        // Если не хватает окрестности
-        int lacksLeft = startInd < 0 ? Math.Abs(startInd) : 0;  // LeftLack: -2 < 0 => 2 | RightLack: 8 !< 0 => 0
-        int lacksRight = endInd >= img.Width ? Math.Abs(endInd - img.Width + 1) : 0;  // LeftLack: 4 !>= 13 => 0 | RightLack: 14 >= 13 => |(14 - 13 + 1)| = 2
-
-        for (int j = 0; j < lacksLeft; j++)
-            values[j] = imgArray[interval.RowId, lacksLeft - j, channelId];
-        for (int j = 0; j < lacksRight; j++)
-            values[neighbourhoodLength + intervalLength + (neighbourhoodLength - lacksRight) + j] = imgArray[interval.RowId, img.Width - j - 2, channelId];
-
-        // Заполняем основные
-        for (int j = startInd + lacksLeft; j <= endInd - lacksRight; j++)
-            values[j - startInd] = imgArray[interval.RowId, j, channelId];
+        for (int i = 0; i < values.Length; i++)
+            values[i] = img.ImgArray[interval.RowId, ReflectIndex(interval.IntervalStartId - neighbourhoodLength + i, img.Width), channelId];
 
         return values;
     }
@@ -173,33 +204,37 @@ public static class PixelsTools
     /// <returns></returns>
     public static byte[] GetIntervalWithNeighbourhood(byte[,] pixelsArray, ImageHorizontalIntervalInfo interval, int neighbourhoodLength = 2)
     {
-        int intervalLength = interval.IntervalEndId - interval.IntervalStartId + 1;  // LeftLack: 2 - 0 + 1 = 3 | RightLack: 12 - 10 + 1 = 3
+        ArgumentOutOfRangeException.ThrowIfNegative(neighbourhoodLength);
 
+        int intervalLength = interval.IntervalEndId - interval.IntervalStartId + 1;  // LeftLack: 2 - 0 + 1 = 3 | RightLack: 12 - 10 + 1 = 3
         int width = pixelsArray.GetLength(1);
 
         var values = new byte[intervalLength + neighbourhoodLength * 2];  // LeftLack: [7] | RightLack: [7]
-        int startInd = interval.IntervalStartId - neighbourhoodLength;  // LeftLack: 0 - 2 = -2 | RightLack: 8
-        int endInd = interval.IntervalEndId + neighbourhoodLength;  // LeftLack: 2 + 2 = 4 | RightLack: 14
-
-        // Если не хватает окрестности
-        int lacksLeft = startInd < 0 ? Math.Abs(startInd) : 0;  // LeftLack: -2 < 0 => 2 | RightLack: 8 !< 0 => 0
-        int lacksRight = endInd >= width ? Math.Abs(endInd - width + 1) : 0;  // LeftLack: 4 !>= 13 => 0 | RightLack: 14 >= 13 => |(14 - 13 + 1)| = 2
-
-        for (int j = 0; j < lacksLeft; j++)
-            values[j] = pixelsArray[interval.RowId, lacksLeft - j];
-        for (int j = 0; j < lacksRight; j++)
-            values[neighbourhoodLength + intervalLength + (neighbourhoodLength - lacksRight) + j] = pixelsArray[interval.RowId, width - j - 2];
-
-        // Заполняем основные
-        for (int j = startInd + lacksLeft; j <= endInd - lacksRight; j++)
-            values[j - startInd] = pixelsArray[interval.RowId, j];
+        for (int i = 0; i < values.Length; i++)
+            values[i] = pixelsArray[interval.RowId, ReflectIndex(interval.IntervalStartId - neighbourhoodLength + i, width)];
 
         return values;
     }
 
+    internal static int ReflectIndex(int index, int length)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(length, 1);
+
+        if (length == 1)
+            return 0;
+
+        int period = 2 * (length - 1);
+        index %= period;
+
+        if (index < 0)
+            index += period;
+
+        return index < length ? index : period - index;
+    }
+
     /// <summary>Ограничивает значение [0..255] и возвращает как байт, отсекая дробную часть</summary>
     public static byte ToLimitedByte(double value) => (byte)Math.Max(0, Math.Min(value, 255));
-
+    
     /// <summary>Ограничивает значение [0..255] и возвращает как байт, отсекая дробную часть</summary>
     public static byte ToLimitedByte(float value) => (byte)Math.Max(0, Math.Min(value, 255));
 
@@ -222,35 +257,32 @@ public static class PixelsTools
     }
 
     // Переводит цветовой байт (RGB) в grayscale
-    private static byte ToGrayscaleByte(byte[] rgb, bool asAverage = false)
-    {
-        if (rgb.Length != 3)
-            throw new IncorrectValueException("RGB array must contains only 3 byte values!");
+    public static byte ToGrayscaleByte(byte red, byte green, byte blue, bool asAverage = false) => 
+        asAverage ? (byte)((red + green + blue) / 3) : ToLimitedByte(red * .21f + green * .71f + blue * .071f);
 
-        byte result = 0;
+    public static byte[,] ToGrayscale(ImageArray imageArray, bool useAveragedGrayscale = false) => 
+        AnalysisSession.GetOrCreateCachedValue(imageArray.Image, ("gray", useAveragedGrayscale, false), () => CreateGrayscale(imageArray, useAveragedGrayscale, false));
 
-        if (asAverage)
-            result = MathMethods.Average(rgb);
-        else
-            result = ToLimitedByte(rgb[0] * .21f + rgb[1] * .71f + rgb[2] * .071f);
-        return result;
-    }
+    public static byte[,] ToGrayscale(LsbInvertedImageArray imageArray, bool useAveragedGrayscale = false) =>
+        AnalysisSession.GetOrCreateCachedValue(imageArray.Source.Image, ("gray", useAveragedGrayscale, true), () => CreateGrayscale(imageArray.Source, useAveragedGrayscale, true));
 
-    public static byte[,] ToGrayscale(ImageArray imageArray, bool useAveragedGrayscale = false)
+    private static byte[,] CreateGrayscale(ImageArray imageArray, bool averaged, bool invertLsb)
     {
         int height = imageArray.Height;
         int width = imageArray.Width;
-
-        // Перевод в grayscale
         var gimar = new byte[height, width];
-        Parallel.For(0, height, y =>
+        using var read = imageArray.Image.CreateBlocker();
+
+        AnalysisParallel.For(0, height, y =>
         {
+            var row = imageArray.Image.GetPixelRow(y);
             for (int x = 0; x < width; x++)
             {
-                var fullByte = imageArray[y, x];
-                var rgb = new byte[] { fullByte.Red, fullByte.Green, fullByte.Blue };
-                var gbyte = ToGrayscaleByte(rgb, useAveragedGrayscale);
-                gimar[y, x] = gbyte;
+                var p = row[x];
+                if (invertLsb)
+                    p = InvertLsb(p);
+
+                gimar[y, x] = ToGrayscaleByte(p.Red, p.Green, p.Blue, averaged);
             }
         });
 
@@ -264,16 +296,14 @@ public static class PixelsTools
         int deep = pixelsArray.GetLength(2);
         if (deep != 3)
             throw new IncorrectValueException("Can't calculate grayscale byte if there not 3 bytes of pixel in origin array");
-
         // Перевод в grayscale
         var gimar = new byte[height, width];
-        Parallel.For(0, height, y =>
+        AnalysisParallel.For(0, height, y =>
         {
             for (int x = 0; x < width; x++)
             {
                 var fullByte = new ScPixel(pixelsArray[y, x, 0], pixelsArray[y, x, 1], pixelsArray[y, x, 2]);
-                var rgb = new byte[] { fullByte.Red, fullByte.Green, fullByte.Blue };
-                var gbyte = ToGrayscaleByte(rgb, useAveragedGrayscale);
+                var gbyte = ToGrayscaleByte(fullByte.Red, fullByte.Green, fullByte.Blue, useAveragedGrayscale);
                 gimar[y, x] = gbyte;
             }
         });
@@ -307,10 +337,10 @@ public static class PixelsTools
 
         for (int x = x0; x <= x1; x++)
         {
-            pixels.Add(new PixelInfo
-            {
-                Y = steep ? x : y,
-                X = steep ? y : x
+            pixels.Add(new PixelInfo 
+            { 
+                Y = steep ? x : y, 
+                X = steep ? y : x 
             });
 
             error -= dy;

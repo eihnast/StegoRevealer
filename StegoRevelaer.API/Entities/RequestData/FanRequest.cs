@@ -5,7 +5,7 @@ namespace StegoRevelaer.API.Entities.RequestData;
 
 public class FanRequest : BaseAnalysisRequest
 {
-    public double Threshold { get; set; } = 3.401714170610843;
+    public double Threshold { get; set; } = FanParameters.DefaultThreshold;
 
     public FanParameters CreateParameters(ImageHandler imgHandler)
     {
@@ -14,6 +14,7 @@ public class FanRequest : BaseAnalysisRequest
             Threshold = Threshold
         };
 
+        parameters.Validate();
         return parameters;
     }
 }

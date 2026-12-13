@@ -1,6 +1,4 @@
-﻿using StegoRevealer.StegoCore.CommonLib;
-
-namespace StegoRevealer.StegoCore.ImageHandlerLib;
+﻿namespace StegoRevealer.StegoCore.ImageHandlerLib;
 
 /// <summary>
 /// Массив значений цветов пикселей одного канала изображения
@@ -25,9 +23,9 @@ public class ImageOneChannelArray
     public ImgChannel Channel { get; }
 
     /// <summary>
-    /// Следует ли возвращать значения цветов с инвертированными НЗБ
+    /// Представление с инвертированным НЗБ
     /// </summary>
-    internal bool LsbInvertedGetter { get; set; } = false;
+    public LsbInvertedChannelArray Inverted => new(this);
 
 
     /// <summary>
@@ -35,13 +33,13 @@ public class ImageOneChannelArray
     /// </summary>
     public bool IsEmpty
     {
-        get 
+        get
         {
             return Height <= 0 || Width <= 0;
         }
     }
 
-    
+
     public ImageOneChannelArray(ScImage img, ImgChannel channel)
     {
         _img = img;
@@ -86,14 +84,6 @@ public class ImageOneChannelArray
     {
         if (_img is null)
             return 0;
-
-        if (LsbInvertedGetter)
-        {
-            var value = _img[y, x][(int)Channel];
-            value = PixelsTools.InvertLsb(value, 1);
-            return value;
-        }
-
         return _img[y, x][(int)Channel];
     }
 
@@ -103,9 +93,6 @@ public class ImageOneChannelArray
     public void Set(int y, int x, byte value)
     {
         if (_img is not null)
-        {
-            var pixel = _img[y, x];
-            pixel[(int)Channel] = value;
-        }
+            _img.SetPixel(y, x, (int)Channel, value);
     }
 }

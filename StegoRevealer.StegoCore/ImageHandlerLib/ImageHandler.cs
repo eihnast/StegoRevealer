@@ -11,14 +11,9 @@ public class ImageHandler : IDisposable
 
     private readonly string _imgPath;  // Путь к изображению
 
-    private ChannelsArray _channelsArray;  // Массив пикселей по каналам
-    private ImageArray _imgArray;  // Массив пикселей
+    private readonly ChannelsArray _channelsArray;  // Массив пикселей по каналам
+    private readonly ImageArray _imgArray;  // Массив пикселей
 
-
-    /// <summary>
-    /// Является ли изображением формата TrueColor
-    /// </summary>
-    public bool IsTrueColor { get { return _image.IsTrueColor; } }
 
     /// <summary>
     /// Массив пикселей изображения по каналам
@@ -41,13 +36,10 @@ public class ImageHandler : IDisposable
     public string ImgName { get { return Path.GetFileNameWithoutExtension(ImgPath); } }
 
 
-    private readonly ImageHandler? _invertedHandler = null;  // Обработчик получения пикселей с "инвертированными" НЗБ
-
     /// <summary>
-    /// Получение "инвертированного" обработчика - возвращает пиксели с "инвертированными" НЗБ<br/>
-    /// В пикселях с инвертированными НЗБ меняется значение последнего бита интенсивности цвета в каждом канале на противоположное
+    /// Представление инвертированным НЗБ
     /// </summary>
-    public ImageHandler Inverted { get { return GetLsbInvertedVersion(); } }
+    public LsbInvertedImageArray Inverted => _imgArray.Inverted;
 
     /// <summary>
     /// Ширина изображения
@@ -71,15 +63,6 @@ public class ImageHandler : IDisposable
         _image = ScImage.Load(_imgPath);
         _channelsArray = new ChannelsArray(_image);
         _imgArray = new ImageArray(_image);
-    }
-
-    // Конструктор поверхностного дублирования ImageHandler
-    private ImageHandler(ImageHandler originalHandler) 
-    {
-        _imgPath = originalHandler._imgPath;
-        _image = originalHandler._image;
-        _channelsArray = originalHandler._channelsArray;
-        _imgArray = originalHandler._imgArray;
     }
 
     private ImageHandler(ScImage image)
@@ -155,7 +138,10 @@ public class ImageHandler : IDisposable
     /// <summary>
     /// Закрывает обработчик и "отпускает" файл изображения
     /// </summary>
-    public void CloseHandler() => _image.Dispose();
+    public void CloseHandler()
+    {
+        _image.Dispose();
+    }
 
 
     /// <summary>
@@ -190,7 +176,7 @@ public class ImageHandler : IDisposable
     /// </summary>
     public ImageOneChannelArray? GetGreen()
     {
-        return _channelsArray.GetChannelArray(ImgChannel.Red);
+        return _channelsArray.GetChannelArray(ImgChannel.Green);
     }
 
     /// <summary>
@@ -198,68 +184,40 @@ public class ImageHandler : IDisposable
     /// </summary>
     public ImageOneChannelArray? GetBlue()
     {
-        return _channelsArray.GetChannelArray(ImgChannel.Red);
+        return _channelsArray.GetChannelArray(ImgChannel.Blue);
     }
 
 
     // Методы изменения НЗБ
-    // Если синхронизация включена, режим будет изменён на OnlyImageArray
 
     /// <summary>
     /// Инвертировать НЗБ во всех пикселях в выбранных каналах
     /// </summary>
     public void InvertAllLsb(ImgChannel[]? channels = null, int lsb = 1)
     {
-        if (channels is null)  // Инвертирование по всем каналам
-        {
-            foreach (ImgChannel channel in Enum.GetValues(typeof(ImgChannel)))
-                InvertLsbInOneChannel(channel, lsb);
-        }
-        else  // Инвертирование для указанных каналов
-        {
-            foreach (var channel in channels)
-                InvertLsbInOneChannel(channel, lsb);
-        }
-    }
+        ArgumentOutOfRangeException.ThrowIfNegative(lsb);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(lsb, 8);
 
-    // Инвертирование НЗБ в пикселях в одном цветовом канале
-    private void InvertLsbInOneChannel(ImgChannel channel, int lsbNum)
-    {
-        if (_image is null)
-            return;
+        var channelsIds = (channels ?? Enum.GetValues<ImgChannel>()).Distinct().Select(c => (int)c).ToArray();
 
-        int channelId = (int)channel;
+        if (channelsIds.Any(c => c < 0 || c > 3))
+            throw new ArgumentOutOfRangeException(nameof(channels));
 
-        Parallel.For(0, _imgArray.Height, y =>
+        _image.EditPixelRows((y, row) =>
         {
-            for (int x = 0; x < _imgArray.Width; x++)
+            if (channelsIds.Length == 4)
             {
-                var pixel = _imgArray[y, x];
-                pixel[channelId] = PixelsTools.InvertLsb(_imgArray[y, x][channelId], lsbNum);
+                PixelsTools.InvertLsb(row, lsb);
+                return;
             }
+
+            for (int x = 0; x < row.Length; x++)
+                foreach (int channel in channelsIds)
+                    row[x][channel] = PixelsTools.InvertLsb(row[x][channel], lsb);
         });
     }
 
-    // Получение "инвертированного" обработчика
-    private ImageHandler GetLsbInvertedVersion()
-    {
-        if (_invertedHandler is not null)
-            return _invertedHandler;
-
-        var invertedHandler = new ImageHandler(this);
-        invertedHandler._channelsArray = new ChannelsArray(_image);
-        foreach (ImgChannel channel in Enum.GetValues(typeof(ImgChannel)))
-        {
-            var oneChannelArray = invertedHandler._channelsArray.GetChannelArray(channel);
-            if (oneChannelArray is not null)
-                oneChannelArray.LsbInvertedGetter = true;
-        }
-
-        invertedHandler._imgArray = new ImageArray(_image);
-        invertedHandler._imgArray.LsbInvertedGetter = true;
-
-        return invertedHandler;
-    }
+    public ImageHandler DeepClone() => new(_image.DeepClone());
 
     public ImageHandler Clone()
     {

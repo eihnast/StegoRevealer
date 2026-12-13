@@ -209,7 +209,7 @@ Scientific Advisor: V. G. Sidorenko</value>
     <value>Parameters</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>Embedding Detected by Comprehensive Steganalysis</value>
+    <value>LSB Embedding Detected by Comprehensive Steganalysis</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>Cannot Determine</value>
@@ -228,6 +228,9 @@ Scientific Advisor: V. G. Sidorenko</value>
   </data>
   <data name="AnalyzerTab.Results.ZcaMethodTitle" xml:space="preserve">
     <value>Embedding Detected by Zhilkin’s Compression Analysis</value>
+  </data>
+  <data name="AnalyzerTab.Results.KzchaMethod.ShortInterval" xml:space="preserve">
+    <value>A {0}-bit interval was found. Detection and automatic extraction require at least {1} bits.</value>
   </data>
   <data name="AnalyzerTab.Results.KzchaMethod.FoundInterval" xml:space="preserve">
     <value>Suspicious Interval Detected by Koch–Zhao Steganalysis</value>
@@ -436,8 +439,8 @@ Scientific Advisor: V. G. Sidorenko</value>
   <data name="Params.Spa.UseDoubleDirection" xml:space="preserve">
     <value>Use Double Pass</value>
   </data>
-  <data name="Params.Fan.ComThreshold" xml:space="preserve">
-    <value>Mahalanobis Distance Threshold (Center of Mass, COM)</value>
+  <data name="Params.Fan.LikelihoodRatioThreshold" xml:space="preserve">
+    <value>Likelihood ratio threshold</value>
   </data>
   <data name="Params.Kzha.AutoExtract" xml:space="preserve">
     <value>Automatically Extract Information</value>
@@ -455,10 +458,10 @@ Scientific Advisor: V. G. Sidorenko</value>
     <value>Available Coefficients</value>
   </data>
   <data name="Params.Zca.RatioThreshold" xml:space="preserve">
-    <value>Compression Ratio Threshold</value>
+    <value>Compression difference threshold</value>
   </data>
   <data name="Params.Zca.OverallCompression" xml:space="preserve">
-    <value>Analyze Entirely (All Channels Combined)</value>
+    <value>Combine channels within each block</value>
   </data>
   <data name="Params.Zca.CompressMethod.Title" xml:space="preserve">
     <value>Select Compression Method</value>
@@ -485,7 +488,7 @@ Scientific Advisor: V. G. Sidorenko</value>
     <value>none</value>
   </data>
   <data name="AnalyzerTab.Results.FanMethodEstimation" xml:space="preserve">
-    <value>Embedding Rate Evaluation (FAN, HCF-COM Method)</value>
+    <value>FAN (HCF-COM) steganalysis result</value>
   </data>
   <data name="AnalyzerTab.Results.HidingDetected" xml:space="preserve">
     <value>detected</value>
@@ -613,6 +616,9 @@ Scientific Advisor: V. G. Sidorenko</value>
   <data name="ApiLauncherTab.Config.HttpsRedirection" xml:space="preserve">
     <value>Use HTTPS Redirection</value>
   </data>
+  <data name="ApiLauncherTab.Config.MaxConcurrentAnalyses" xml:space="preserve">
+    <value>Maximum concurrent analyses</value>
+  </data>
   <data name="ApiLauncherTab.Config.Title" xml:space="preserve">
     <value>API Configuration</value>
   </data>
@@ -639,5 +645,17 @@ Scientific Advisor: V. G. Sidorenko</value>
   </data>
   <data name="ApiLauncherTab.Config.Https" xml:space="preserve">
     <value>Use HTTPS</value>
+  </data>
+  <data name="Params.Zca.AutomaticBlockSize" xml:space="preserve">
+    <value>Choose block size from image dimensions</value>
+  </data>
+  <data name="Params.Fan.LikelihoodRatioTooltip" xml:space="preserve">
+    <value>Ratio of feature likelihoods for stego and cover images. A threshold of 1 corresponds to equal class priors; increasing it reduces detections. Decision: ln Λ &gt; ln T. The default is calibrated on held-out cover images.</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequencies" xml:space="preserve">
+    <value>Normalize expected frequencies</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequenciesTooltip" xml:space="preserve">
+    <value>Match the total expected count to the total observed count. Accounts for the overall ratio of zeros and ones in the current sample.</value>
   </data>
 </root>

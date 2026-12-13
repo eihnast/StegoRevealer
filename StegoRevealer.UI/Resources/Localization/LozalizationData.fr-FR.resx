@@ -209,7 +209,7 @@ Directeur scientifique : V. G. Sidorenko</value>
     <value>Paramètres</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>Insertion détectée par la méthode de stéganalyse complète</value>
+    <value>Insertion dans les LSB selon la stéganalyse complète</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>Impossible à déterminer</value>
@@ -228,6 +228,9 @@ Directeur scientifique : V. G. Sidorenko</value>
   </data>
   <data name="AnalyzerTab.Results.ZcaMethodTitle" xml:space="preserve">
     <value>Insertion détectée par l’analyse de compression de Zhilkin (ZCA)</value>
+  </data>
+  <data name="AnalyzerTab.Results.KzchaMethod.ShortInterval" xml:space="preserve">
+    <value>Un intervalle de {0} bits a été trouvé. La détection et l’extraction automatique exigent au moins {1} bits.</value>
   </data>
   <data name="AnalyzerTab.Results.KzchaMethod.FoundInterval" xml:space="preserve">
     <value>Intervalle suspect détecté par la stéganalyse de Koch–Zhao</value>
@@ -436,8 +439,8 @@ Directeur scientifique : V. G. Sidorenko</value>
   <data name="Params.Spa.UseDoubleDirection" xml:space="preserve">
     <value>Utiliser un double passage</value>
   </data>
-  <data name="Params.Fan.ComThreshold" xml:space="preserve">
-    <value>Seuil de distance de Mahalanobis (centre de masse, COM)</value>
+  <data name="Params.Fan.LikelihoodRatioThreshold" xml:space="preserve">
+    <value>Seuil du rapport de vraisemblance</value>
   </data>
   <data name="Params.Kzha.AutoExtract" xml:space="preserve">
     <value>Extraire automatiquement les informations</value>
@@ -455,10 +458,10 @@ Directeur scientifique : V. G. Sidorenko</value>
     <value>Coefficients disponibles</value>
   </data>
   <data name="Params.Zca.RatioThreshold" xml:space="preserve">
-    <value>Seuil du taux de compression</value>
+    <value>Seuil de différence de compression</value>
   </data>
   <data name="Params.Zca.OverallCompression" xml:space="preserve">
-    <value>Analyser entièrement (tous les canaux combinés)</value>
+    <value>Combiner les canaux dans chaque bloc</value>
   </data>
   <data name="Params.Zca.CompressMethod.Title" xml:space="preserve">
     <value>Choix de la méthode de compression</value>
@@ -485,7 +488,7 @@ Directeur scientifique : V. G. Sidorenko</value>
     <value>absent</value>
   </data>
   <data name="AnalyzerTab.Results.FanMethodEstimation" xml:space="preserve">
-    <value>Évaluation du taux d’insertion par la méthode FAN (HCF-COM)</value>
+    <value>Résultat de stéganalyse FAN (HCF-COM)</value>
   </data>
   <data name="AnalyzerTab.Results.HidingDetected" xml:space="preserve">
     <value>détecté</value>
@@ -613,6 +616,9 @@ Directeur scientifique : V. G. Sidorenko</value>
   <data name="ApiLauncherTab.Config.HttpsRedirection" xml:space="preserve">
     <value>Utiliser la redirection vers HTTPS</value>
   </data>
+  <data name="ApiLauncherTab.Config.MaxConcurrentAnalyses" xml:space="preserve">
+    <value>Nombre maximal d’analyses simultanées</value>
+  </data>
   <data name="ApiLauncherTab.Config.Title" xml:space="preserve">
     <value>Configuration de l’API</value>
   </data>
@@ -639,5 +645,17 @@ Directeur scientifique : V. G. Sidorenko</value>
   </data>
   <data name="ApiLauncherTab.Config.Https" xml:space="preserve">
     <value>Utiliser HTTPS</value>
+  </data>
+  <data name="Params.Zca.AutomaticBlockSize" xml:space="preserve">
+    <value>Choisir la taille des blocs selon l’image</value>
+  </data>
+  <data name="Params.Fan.LikelihoodRatioTooltip" xml:space="preserve">
+    <value>Rapport de vraisemblance des caractéristiques pour les images avec et sans données cachées. Le seuil 1 correspond à des probabilités a priori égales ; un seuil plus élevé réduit les détections. Décision : ln Λ &gt; ln T. La valeur par défaut est calibrée sur des images originales réservées.</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequencies" xml:space="preserve">
+    <value>Normaliser les fréquences attendues</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequenciesTooltip" xml:space="preserve">
+    <value>Ajuster la somme des fréquences attendues à celle des fréquences observées. Tient compte de la proportion globale de zéros et de uns dans l’échantillon actuel.</value>
   </data>
 </root>

@@ -40,6 +40,8 @@ namespace StegoRevealer.UI.ViewModels.MainWindowViewModels;
 
 public class AnalyzerViewModel : MainWindowViewModelBaseChild
 {
+    private static readonly AnalysisExecution _analysisExecution = new(Configurator.Settings.MaxConcurrentAnalyses);
+
     // Параметры методов стегоанализа
     private ChiSquareParameters? _chiSquareParameters = null;
     private RsParameters? _rsParameters = null;
@@ -212,7 +214,7 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
     /// Существуют ли результаты проведённого стегоанализа
     /// </summary>
     public bool HasResults
-    { 
+    {
         get => _hasResults;
         set => this.RaiseAndSetIfChanged(ref _hasResults, value);
     }
@@ -269,7 +271,7 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
     /// <summary>
     /// Текущее выбранное изображение
     /// </summary>
-    public ImageHandler? CurrentImage 
+    public ImageHandler? CurrentImage
     {
         get => _currentImage;
         set
@@ -309,7 +311,15 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
     public Bitmap? DrawnImageSource
     {
         get => _drawedImageSource;
-        private set => this.RaiseAndSetIfChanged(ref _drawedImageSource, value);
+        private set
+        {
+            var previous = _drawedImageSource;
+            this.RaiseAndSetIfChanged(ref _drawedImageSource, value);
+
+            // Удаляем старое
+            if (!ReferenceEquals(previous, value))
+                previous?.Dispose();
+        }
     }
     private Bitmap? _drawedImageSource;  // Источник для отображения
 
@@ -619,12 +629,8 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
         {
             CommonLogger.LogError($"Fatal error while executing analysis joint analysis operation: [{ex.GetType().Name}] {ex.Message}");
         }
-
-        // Возврат текущего изображения в превью, если визуализированное не вернулось из методов СА - пока что только Хи-квадрат
-        var chiRes = result?.ChiSquareResult;
-        if (chiRes is not null)
-            DrawCurrentImage();
-
+        
+        DrawCurrentImage();
         ProcessAnalysisResults(result);
 
         CommonLogger.LogInfo("Steganalysis operation completed");
@@ -654,7 +660,7 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
 
         CommonLogger.LogInfo("Starting steganalysis algorithms");
 
-        var result = await JointAnalysisStarter.Start(jointAnalysisParams);
+        var result = await _analysisExecution.RunWithLimitAsync(() => JointAnalysisStarter.Start(jointAnalysisParams));
         return result;
     }
 
@@ -663,11 +669,9 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
     /// </summary>
     private void ProcessAnalysisResults(JointAnalysisResult? results)
     {
+        ResetResults();
         if (results is null)
-        {
-            ResetResults();
             return;
-        }
 
         _currentJointAnalysisResult = results;
 
@@ -682,8 +686,8 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
         var statmRes = results.StatmResult;
 
         // Вывод визуализированного изображения
-        if (chiRes is not null && (_chiSquareParameters?.Visualize ?? false))
-            DrawnImage = chiRes?.Image;
+        if (chiRes?.MethodSuccessful == true && chiRes.Image is not null)
+            DrawnImage = chiRes.Image;
 
         // Обновление текущих сохранённых результатов
         CurrentResults = new SteganalysisResultsDto(chiRes, rsRes, spaRes, fanRes, kzhaRes, zcaRes, statmRes, complexRes, results.ElapsedTime);
@@ -722,6 +726,10 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
     /// </summary>
     public void ResetResults()
     {
+        var visualizedImage = _currentJointAnalysisResult?.ChiSquareResult?.Image;
+        if (visualizedImage is not null && !ReferenceEquals(visualizedImage, CurrentImage))
+            visualizedImage.CloseHandler();
+
         CurrentResults = null;
         _currentJointAnalysisResult = null;
     }
@@ -764,30 +772,42 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.ChiSqrValue) + GetResultStringByState(CurrentResults.MethodChiSqrState, CurrentResults.ChiSqrMessageRelativeVolume));
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.RsValue) + GetResultStringByState(CurrentResults.MethodRsState, CurrentResults.RsMessageRelativeVolume));
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.SpaValue) + GetResultStringByState(CurrentResults.MethodSpaState, CurrentResults.SpaMessageRelativeVolume));
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.FanValue) + GetResultStringByState(CurrentResults.MethodFanState, CurrentResults.IsFanHidingDetected) 
-            + (CurrentResults.FanMahalanobisDistance is not null ? $"({Math.Round(CurrentResults.FanMahalanobisDistance.Value, 3)})" : ""));
+        string fanResult = CurrentResults.MethodFanState == SaMethodExecutionState.NotExecuted
+            ? Constants.ResultsDefaults.NotAnalyzed
+            : GetResultStringByState(CurrentResults.MethodFanState, CurrentResults.IsFanHidingDetected);
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.FanValue) + fanResult);
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.ZcaValue) + GetResultStringByState(CurrentResults.MethodZcaState, CurrentResults.IsZcaHidingDetected));
-        
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaDetection) + GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaSuspiciousIntervalIsFound));
+
+        string kzhaResult = CurrentResults.MethodKzhaState == SaMethodExecutionState.NotExecuted
+            ? Constants.ResultsDefaults.NotAnalyzed
+            : GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaSuspiciousIntervalIsFound ? Constants.ResultsDefaults.Yes : Constants.ResultsDefaults.No);
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaDetection) + kzhaResult);
         if (CurrentResults.KzhaSuspiciousIntervalIsFound)
         {
             results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaBitsNum) + GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaMessageBitsVolume));
             results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaIndexes) + (CurrentResults.KzhaSuspiciousInterval is null ? "" :
                 $"[{GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaSuspiciousInterval.Value.leftInd)}, " +
                 $"{GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaSuspiciousInterval.Value.rightInd)}]"));
-            results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaThreshold) + GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaThreshold));
+            results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaThreshold) + GetResultStringByState(CurrentResults.MethodKzhaState, Common.Tools.GetFormattedDouble(CurrentResults.KzhaThreshold)));
             results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaCoeffs)
                 + (CurrentResults.KzhaCoefficients is null ? "" : GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaCoefficients.Value.ToString())));
             results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaExtractedInfo)
                 + (CurrentResults.KzhaExtractedData is null ? "" : GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaExtractedData)));
         }
 
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmNoise) + Common.Tools.GetLongFormattedDouble(CurrentResults.StatmNoiseValue));
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmSharpness) + Common.Tools.GetLongFormattedDouble(CurrentResults.StatmSharpnessValue));
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmBlur) + Common.Tools.GetLongFormattedDouble(CurrentResults.StatmBlurValue));
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmContrast) + Common.Tools.GetLongFormattedDouble(CurrentResults.StatmContrastValue));
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmShennon) + Common.Tools.GetLongFormattedDouble(CurrentResults.StatmEntropyShennonValue));
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmRenyi) + Common.Tools.GetLongFormattedDouble(CurrentResults.StatmEntropyRenyiValue));
+        string GetStatmValue(double value) => CurrentResults.StatmCalcState switch
+        {
+            SaMethodExecutionState.NotExecuted => Constants.ResultsDefaults.NotAnalyzed,
+            SaMethodExecutionState.FatalError => Constants.ResultsDefaults.WasFatalError,
+            _ => Common.Tools.GetLongFormattedDouble(value)
+        };
+
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmNoise) + GetStatmValue(CurrentResults.StatmNoiseValue));
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmSharpness) + GetStatmValue(CurrentResults.StatmSharpnessValue));
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmBlur) + GetStatmValue(CurrentResults.StatmBlurValue));
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmContrast) + GetStatmValue(CurrentResults.StatmContrastValue));
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmShennon) + GetStatmValue(CurrentResults.StatmEntropyShennonValue));
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmRenyi) + GetStatmValue(CurrentResults.StatmEntropyRenyiValue));
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.ElapsedTime) + CurrentResults.ElapsedTime);
 
         await _mainWindowViewModel.CopyToClipboard(results.ToString());
@@ -799,21 +819,32 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
 
         var results = new
         {
-            _currentJointAnalysisResult.ComplexSaMethodResults?.IsHidingDetected,
+            IsHidingDetected = _currentJointAnalysisResult.ComplexSaMethodResults?.HidingDecision,
             SteganalysisResult = _currentJointAnalysisResult
         };
 
         await _mainWindowViewModel.CopyToClipboard(JsonConvert.SerializeObject(results, Formatting.Indented));
     }
 
-    private string GetResultStringByState(SaMethodExecutionState state, double result) =>
-        state is SaMethodExecutionState.FatalError ? Constants.ResultsDefaults.WasFatalError : Common.Tools.GetValueAsPercents(result);
+    private string GetResultStringByState(SaMethodExecutionState state, double? result)
+    {
+        if (state is SaMethodExecutionState.NotExecuted)
+            return Constants.ResultsDefaults.NotAnalyzed;
+        if (state is SaMethodExecutionState.FatalError)
+            return Constants.ResultsDefaults.WasFatalError;
+
+        return result is double value && double.IsFinite(value) ? Common.Tools.GetValueAsPercents(value) : Constants.ResultsDefaults.NoData;
+    }
     private string GetResultStringByState(SaMethodExecutionState state, int result) =>
         state is SaMethodExecutionState.FatalError ? Constants.ResultsDefaults.WasFatalError : result.ToString();
     private string GetResultStringByState(SaMethodExecutionState state, long result) =>
         state is SaMethodExecutionState.FatalError ? Constants.ResultsDefaults.WasFatalError : result.ToString();
     private string GetResultStringByState(SaMethodExecutionState state, string result) =>
         state is SaMethodExecutionState.FatalError ? Constants.ResultsDefaults.WasFatalError : result;
-    private string GetResultStringByState(SaMethodExecutionState state, bool result) =>
-        state is SaMethodExecutionState.FatalError ? Constants.ResultsDefaults.WasFatalError : (result ? Constants.ResultsDefaults.Detected : Constants.ResultsDefaults.NotDetected);
+    private string GetResultStringByState(SaMethodExecutionState state, bool result) => state switch
+    {
+        SaMethodExecutionState.NotExecuted => Constants.ResultsDefaults.NotAnalyzed,
+        SaMethodExecutionState.FatalError => Constants.ResultsDefaults.WasFatalError,
+        _ => result ? Constants.ResultsDefaults.Detected : Constants.ResultsDefaults.NotDetected
+    };
 }

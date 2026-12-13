@@ -10,29 +10,37 @@
 		<PublishSingleFile>true</PublishSingleFile>
 		<DebugType>embedded</DebugType>
 		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+
+		<Version>26.12.64</Version>
+		<Title>Stego Revealer Decision Module</Title>
+		<Authors>Iaroslav Grachev</Authors>
+		<Description>Модуль принятия решений комплексного стегоанализа Stego Revealer</Description>
+		<FileVersion>26.12.64.1832</FileVersion>
+		<AssemblyVersion>26.12.64.1832</AssemblyVersion>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+		<ShouldCreateLogs>True</ShouldCreateLogs>
+		<AdvancedSettingsExpanded>True</AdvancedSettingsExpanded>
+		<UpdateAssemblyVersion>True</UpdateAssemblyVersion>
+		<UpdateAssemblyFileVersion>True</UpdateAssemblyFileVersion>
+		<UpdateAssemblyInfoVersion>False</UpdateAssemblyInfoVersion>
+		<AssemblyFileVersionSettings>ShortYearStamp.MonthStamp.Increment.TimeStamp</AssemblyFileVersionSettings>
+		<UpdatePackageVersion>True</UpdatePackageVersion>
+		<AssemblyInfoVersionType>SettingsVersion</AssemblyInfoVersionType>
+		<InheritWinAppVersionFrom>None</InheritWinAppVersionFrom>
+		<PackageVersionSettings>AssemblyVersion.Increment.None</PackageVersionSettings>
+		<AssemblyVersionSettings>ShortYearStamp.MonthStamp.Increment.TimeStamp</AssemblyVersionSettings>
 	</PropertyGroup>
 
 	<ItemGroup>
-		<Compile Remove="DecisionModel_ComplexSa.training.cs" />
-	</ItemGroup>
-
-	<ItemGroup>
 		<None Remove="DecisionModel_ComplexSa.mlnet" />
-	</ItemGroup>
-
-	<ItemGroup>
 		<EmbeddedResource Include="DecisionModel_ComplexSa.mlnet" />
-		<EmbeddedResource Include="DecisionModel_ComplexSa.training.cs" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.ML" />
 		<PackageReference Include="Microsoft.ML.FastTree" />
-		<PackageReference Include="Microsoft.ML.LightGbm" />
-		<PackageReference Include="Plotly.NET" />
 	</ItemGroup>
-	<!--<ItemGroup>
-		<ProjectReference Include="..\StegoRevealer.StegoCore.TrainingModule\StegoRevealer.StegoCore.TrainingModule.csproj" />
-	</ItemGroup>-->
 
 </Project>

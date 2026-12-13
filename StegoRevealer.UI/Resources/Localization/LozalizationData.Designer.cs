@@ -19,7 +19,7 @@ namespace StegoRevealer.UI.Resources.Localization {
     // с помощью такого средства, как ResGen или Visual Studio.
     // Чтобы добавить или удалить член, измените файл .ResX и снова запустите ResGen
     // с параметром /str или перестройте свой проект VS.
-    [global::System.CodeDom.Compiler.GeneratedCodeAttribute("System.Resources.Tools.StronglyTypedResourceBuilder", "17.0.0.0")]
+    [global::System.CodeDom.Compiler.GeneratedCodeAttribute("System.Resources.Tools.StronglyTypedResourceBuilder", "18.0.0.0")]
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
     [global::System.Runtime.CompilerServices.CompilerGeneratedAttribute()]
     public class LozalizationData {
@@ -70,7 +70,7 @@ namespace StegoRevealer.UI.Resources.Localization {
         }
         
         /// <summary>
-        ///   Ищет локализованную строку, похожую на Встраивание согласно методике комплексного стегоанализа.
+        ///   Ищет локализованную строку, похожую на Встраивание в НЗБ по методике комплексного стегоанализа.
         /// </summary>
         public static string AnalyzerTab_Results_ComplexMethodTitle {
             get {
@@ -97,7 +97,7 @@ namespace StegoRevealer.UI.Resources.Localization {
         }
         
         /// <summary>
-        ///   Ищет локализованную строку, похожую на Оценка заполненности по методу FAN (HCF-COM).
+        ///   Ищет локализованную строку, похожую на Результат стегоанализа FAN (HCF-COM).
         /// </summary>
         public static string AnalyzerTab_Results_FanMethodEstimation {
             get {
@@ -339,6 +339,15 @@ namespace StegoRevealer.UI.Resources.Localization {
             }
         }
         
+        /// <summary>
+        ///   Ищет локализованную строку, похожую на Максимум одновременных анализов.
+        /// </summary>
+        public static string ApiLauncherTab_Config_MaxConcurrentAnalyses {
+            get {
+                return ResourceManager.GetString("ApiLauncherTab.Config.MaxConcurrentAnalyses", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Ищет локализованную строку, похожую на Конфигурация API.
         /// </summary>
@@ -860,7 +869,7 @@ namespace StegoRevealer.UI.Resources.Localization {
         ///                - метод оценки по критерию Хи-Квадрат (Chi-Square Attack, CSA);
         ///                - метод Regular-Singular (RS);
         ///                - метод Sample Pair Analysis (SPA);
-        ///                - метод Fast Additive Noise  [остаток строки не уместился]&quot;;.
+        ///                - метод Fast Additive Noise (FAN, H [остаток строки не уместился]&quot;;.
         /// </summary>
         public static string InfoTab_AboutText {
             get {
@@ -1220,11 +1229,20 @@ namespace StegoRevealer.UI.Resources.Localization {
         }
         
         /// <summary>
-        ///   Ищет локализованную строку, похожую на Порог дистанции Махаланобиса центра масс (COM).
+        ///   Ищет локализованную строку, похожую на Порог отношения правдоподобия.
         /// </summary>
-        public static string Params_Fan_ComThreshold {
+        public static string Params_Fan_LikelihoodRatioThreshold {
             get {
-                return ResourceManager.GetString("Params.Fan.ComThreshold", resourceCulture);
+                return ResourceManager.GetString("Params.Fan.LikelihoodRatioThreshold", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Ищет локализованную строку, похожую на Отношение правдоподобия признаков для стегоизображений и чистых изображений. Порог 1 соответствует равным априорным вероятностям классов; больший порог уменьшает число обнаружений. Решение: ln Λ &gt; ln T. Значение по умолчанию откалибровано на отложенных чистых изображениях..
+        /// </summary>
+        public static string Params_Fan_LikelihoodRatioTooltip {
+            get {
+                return ResourceManager.GetString("Params.Fan.LikelihoodRatioTooltip", resourceCulture);
             }
         }
         
@@ -1270,6 +1288,42 @@ namespace StegoRevealer.UI.Resources.Localization {
         public static string Params_Kzha_MinThreshold {
             get {
                 return ResourceManager.GetString("Params.Kzha.MinThreshold", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Ищет локализованную строку, похожую на Hybrid.
+        /// </summary>
+        public static string Params_Kzha_SearchHybrid {
+            get {
+                return ResourceManager.GetString("Params.Kzha.SearchHybrid", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Ищет локализованную строку, похожую на Area search method.
+        /// </summary>
+        public static string Params_Kzha_SearchMethod {
+            get {
+                return ResourceManager.GetString("Params.Kzha.SearchMethod", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Ищет локализованную строку, похожую на Original.
+        /// </summary>
+        public static string Params_Kzha_SearchOriginal {
+            get {
+                return ResourceManager.GetString("Params.Kzha.SearchOriginal", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Ищет локализованную строку, похожую на StegAnalyzer.
+        /// </summary>
+        public static string Params_Kzha_SearchStegAnalyzer {
+            get {
+                return ResourceManager.GetString("Params.Kzha.SearchStegAnalyzer", resourceCulture);
             }
         }
         
@@ -1391,6 +1445,15 @@ namespace StegoRevealer.UI.Resources.Localization {
         }
         
         /// <summary>
+        ///   Ищет локализованную строку, похожую на Подбирать размер блока по изображению.
+        /// </summary>
+        public static string Params_Zca_AutomaticBlockSize {
+            get {
+                return ResourceManager.GetString("Params.Zca.AutomaticBlockSize", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Ищет локализованную строку, похожую на BZIP2.
         /// </summary>
         public static string Params_Zca_CompressMethod_Bzip2 {
@@ -1427,7 +1490,7 @@ namespace StegoRevealer.UI.Resources.Localization {
         }
         
         /// <summary>
-        ///   Ищет локализованную строку, похожую на Анализировать целиком (по всем каналам вместе).
+        ///   Ищет локализованную строку, похожую на Объединять каналы внутри блока.
         /// </summary>
         public static string Params_Zca_OverallCompression {
             get {
@@ -1436,7 +1499,7 @@ namespace StegoRevealer.UI.Resources.Localization {
         }
         
         /// <summary>
-        ///   Ищет локализованную строку, похожую на Порог коэффициента сжатия.
+        ///   Ищет локализованную строку, похожую на Порог разности степеней сжатия.
         /// </summary>
         public static string Params_Zca_RatioThreshold {
             get {

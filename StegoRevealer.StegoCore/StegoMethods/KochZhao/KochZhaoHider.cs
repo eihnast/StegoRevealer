@@ -28,7 +28,7 @@ public class KochZhaoHider : IHider
     /// </summary>
     private int GetContainerVolume()
     {
-        var blocksNum = Params.GetAllBlocksNum();
+        var blocksNum = Params.Seed.HasValue ? Params.GetAllBlocksNum() : Params.GetAvailableBlocksNum();
         return blocksNum;
     }
 
@@ -49,7 +49,7 @@ public class KochZhaoHider : IHider
     public IHideResult Hide(IParams parameters, string? data, string? newImagePath = null)
     {
         KochZhaoHideResult result = new();
-        
+
         KochZhaoParameters? kzParams = parameters as KochZhaoParameters;
         if (kzParams is null)  // Не удалось привести к KochZhaoParameters
         {
@@ -61,14 +61,19 @@ public class KochZhaoHider : IHider
         var oldKzParams = Params;
         Params = kzParams;
 
-        result = HideAlgorithm(data, newImagePath);
-        Params = oldKzParams;  // Возврат параметров
-        return result;
+        try
+        {
+            return HideAlgorithm(data, newImagePath);
+        }
+        finally
+        {
+            Params = oldKzParams;  // Возврат параметров
+        }
     }
 
     // Логика метода с текущими параметрами
     private KochZhaoHideResult HideAlgorithm(string? data, string? newImagePath)
-    { 
+    {
         KochZhaoHideResult result = new();
         result.LogInfo($"Запущен процесс скрытия для {Params.Image.ImgName}");
 
@@ -88,7 +93,7 @@ public class KochZhaoHider : IHider
         int containerVolume = GetContainerVolume();  // Объём контейнера с учётом числа блоков
         int hidingVolume = GetHidingVolume(containerVolume, Params.DataBitLength);  // Реальный объём скрытия
         double relativeHidingVolume = (double)hidingVolume / containerVolume;  // Доля заполнения объёма контейнера
-        int usingBlocksNum = Params.GetNeededBlocksNum();  // Количество блоков, нужных для скрытия
+        int usingBlocksNum = hidingVolume;  // Количество блоков, нужных для скрытия
         int blockSize = Params.BlockSize;  // Используемый размер блока
 
         // Логирование
@@ -151,7 +156,7 @@ public class KochZhaoHider : IHider
             basketTask.Start();
         foreach (var basketTask in basketTasks)
             basketTask.Wait();
-        
+
         result.LogInfo("Завершён цикл скрытия");
 
         // Логирование
@@ -206,8 +211,8 @@ public class KochZhaoHider : IHider
         var blockSize = Params.BlockSize;
         int blockStartY = blockIndex.Y * blockSize;
         int blockStartX = blockIndex.X * blockSize;
-        int blockEndY = blockStartY + blockSize - 1;
-        int blockEndX = blockStartX + blockSize - 1;
+        int blockEndY = blockStartY + blockSize;
+        int blockEndX = blockStartX + blockSize;
 
         // Запись в блок новых значений
         for (int y = blockStartY; y < blockEndY; y++)

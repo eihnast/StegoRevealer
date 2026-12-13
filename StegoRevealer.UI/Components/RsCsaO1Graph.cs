@@ -43,33 +43,38 @@ public class RsCsaO1Graph : Control
 
         void DrawZone(SKPoint[] points, SKColor color, string label, float textMarginY = 0, SKColor? textColor = null, bool drawCircuit = true)
         {
-            using var path = new SKPath();
-            path.MoveTo(points[0]);
+            using var builder = new SKPathBuilder();
+            builder.MoveTo(points[0]);
             for (int i = 1; i < points.Length; i++)
-                path.LineTo(points[i]);
-            path.Close();
+                builder.LineTo(points[i]);
+
+            builder.Close();
+            using var path = builder.Detach();
 
             // Заливка
-            canvas.DrawPath(path, new SKPaint
+            using var fillPaint = new SKPaint
             {
                 Color = color,
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
-            });
+            };
+
+            canvas.DrawPath(path, fillPaint);
 
             // Контур
             if (drawCircuit)
             {
-                canvas.DrawPath(path, new SKPaint
+                using var outlinePaint = new SKPaint
                 {
                     Color = SKColors.Black,
                     Style = SKPaintStyle.Stroke,
                     StrokeWidth = 1.5f,
                     IsAntialias = true
-                });
+                };
+                canvas.DrawPath(path, outlinePaint);
             }
 
-            // Подпись — по центру тяжести (центроид)
+            // Подпись - по центру тяжести (центроид)
             float cx = 0, cy = 0;
             foreach (var p in points)
             {
@@ -80,7 +85,7 @@ public class RsCsaO1Graph : Control
             cy /= points.Length;
 
             // Подпись
-            var font = new SKFont
+            using var font = new SKFont
             {
                 Size = 16,
                 Edging = SKFontEdging.Antialias
@@ -107,26 +112,26 @@ public class RsCsaO1Graph : Control
         DrawZone(o1, SKColors.White, "O.1");
 
         // Подписи осей
-        var largeFont = new SKFont
+        using var largeFont = new SKFont
         {
             Size = 16,
             ScaleX = 1.5f,
             Embolden = true,
             Edging = SKFontEdging.Antialias
         };
-        var smallFont = new SKFont
+        using var smallFont = new SKFont
         {
             Size = 14,
             ScaleX = 1.0f,
             Embolden = false,
             Edging = SKFontEdging.Antialias
         };
-        var largeTextPaint = new SKPaint
+        using var largeTextPaint = new SKPaint
         {
             Color = SKColor.Parse("#FFE0E0E0"),
             IsAntialias = true
         };
-        var smallTextPaint = new SKPaint
+        using var smallTextPaint = new SKPaint
         {
             Color = SKColor.Parse("#FFE0E0E0"),
             IsAntialias = true
@@ -149,19 +154,20 @@ public class RsCsaO1Graph : Control
             float y = MapY(_rsValue.Value);
 
             // Нарисовать саму точку (красный круг)
-            canvas.DrawCircle(x, y, 4, new SKPaint
+            using var pointPaint = new SKPaint
             {
                 Color = SKColors.Red,
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
-            });
+            };
+            canvas.DrawCircle(x, y, 4, pointPaint);
         }
 
         // Вставка на Avalonia DrawingContext
         using var snapshot = skSurface.Snapshot();
         using var skiaImage = snapshot.Encode(SKEncodedImageFormat.Png, 100);
         using var stream = skiaImage.AsStream();
-        var bitmap = new Avalonia.Media.Imaging.Bitmap(stream);
+        using var bitmap = new Avalonia.Media.Imaging.Bitmap(stream);
         var destRect = new Rect(0, 0, Bounds.Width, Bounds.Height);
         var sourceRect = new Rect(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height);
         context.DrawImage(bitmap, sourceRect, destRect);

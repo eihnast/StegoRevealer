@@ -1,136 +1,156 @@
 ﻿using StegoRevealer.Common.Entities;
 using StegoRevealer.StegoCore.ImageHandlerLib;
-using System.CommandLine;
 
 namespace StegoRevealer.Common;
 
 public class TempManager
 {
-    // Описание синглтона
     private static TempManager? _instance;
     private static readonly object _lock = new object();
     public static TempManager Instance
     {
         get
         {
-            if (_instance is null)
+            lock (_lock)
             {
-                lock (_lock)
-                {
-                    if (_instance is null)
-                        _instance = new TempManager();
-                }
+                _instance ??= new TempManager();
+                return _instance;
             }
-            return _instance;
         }
     }
 
-
     private TempManager()
     {
-        // Приватный конструктор
     }
 
-
+    private readonly object _tempFilesLock = new object();
     private readonly List<TempFile> _tempImages = new List<TempFile>();
     private readonly List<TempFile> _tempFiles = new List<TempFile>();
     private readonly List<ImageHandler> _openedHandlers = new List<ImageHandler>();
 
-    public void RememberTempImage(string originalPath, string tempPath) => _tempImages.Add(new TempFile { OriginalPath = originalPath, TempPath = tempPath });
-    public void RememberTempFile(string originalPath, string tempPath) => _tempFiles.Add(new TempFile { OriginalPath = originalPath, TempPath = tempPath });
+    public void RememberTempImage(string originalPath, string tempPath)
+    {
+        lock (_tempFilesLock)
+            _tempImages.Add(new TempFile { OriginalPath = originalPath, TempPath = tempPath });
+    }
 
-    public string? GetOriginalImageByTemp(string tempImgName) => 
-        _tempImages.FirstOrDefault(img => Path.GetFileNameWithoutExtension(img.TempPath).Equals(tempImgName, StringComparison.OrdinalIgnoreCase))?.OriginalPath;
-    public string? GetOriginalFileByTemp(string tempFileName) =>
-        _tempFiles.FirstOrDefault(img => Path.GetFileNameWithoutExtension(img.TempPath).Equals(tempFileName, StringComparison.OrdinalIgnoreCase))?.OriginalPath;
+    public void RememberTempFile(string originalPath, string tempPath)
+    {
+        lock (_tempFilesLock)
+            _tempFiles.Add(new TempFile { OriginalPath = originalPath, TempPath = tempPath });
+    }
 
-    public void RememberHandler(ImageHandler imageHandler) => _openedHandlers.Add(imageHandler);
-    public void ForgetHandler(ImageHandler imageHandler) => _openedHandlers.Remove(imageHandler);
+    public string? GetOriginalImageByTemp(string tempImgName)
+    {
+        lock (_tempFilesLock)
+            return _tempImages.FirstOrDefault(image => Path.GetFileNameWithoutExtension(image.TempPath).Equals(tempImgName, StringComparison.Ordinal))?.OriginalPath;
+    }
 
-    public void DeleteTempImages(bool withRetry = true, bool onlyWithoutHandlers = false, bool writeToLog = true, ILoggerService? logger = null)
+    public string? GetOriginalFileByTemp(string tempFileName)
+    {
+        lock (_tempFilesLock)
+            return _tempFiles.FirstOrDefault(file => Path.GetFileNameWithoutExtension(file.TempPath).Equals(tempFileName, StringComparison.Ordinal))?.OriginalPath;
+    }
+
+    public void RememberHandler(ImageHandler imageHandler)
+    {
+        lock (_tempFilesLock)
+            _openedHandlers.Add(imageHandler);
+    }
+
+    public void ForgetHandler(ImageHandler imageHandler)
+    {
+        lock (_tempFilesLock)
+            _openedHandlers.Remove(imageHandler);
+    }
+
+    public void DeleteTempImage(string path, ILoggerService? logger = null)
     {
         logger ??= CommonLogger.Instance;
 
-        var notDeleted = new List<string>();
-        var processingImages = _tempImages.Where(img => File.Exists(img.TempPath) &&
-                                                (!onlyWithoutHandlers || !_openedHandlers.Any(h => h.ImgPath.Equals(img.TempPath, StringComparison.OrdinalIgnoreCase))));
+        lock (_tempFilesLock)
+        {
+            if (_openedHandlers.Any(handler => Tools.IsPathsEquals(handler.ImgPath, path)))
+                return;
 
-        foreach (var tempImage in processingImages)
-        {
-            try
+            foreach (var image in _tempImages.Where(image => Tools.IsPathsEquals(image.TempPath, path)).ToArray())
             {
-                File.Delete(tempImage.TempPath);
+                try
+                {
+                    File.Delete(image.TempPath);
+                    _tempImages.Remove(image);
+                }
+                catch (Exception ex)
+                {
+                    logger.Log(Constants.LogMessageType.Error, $"Error while deleting temp image '{image.TempPath}': {ex.Message}");
+                }
             }
-            catch (Exception ex)
+        }
+    }
+
+    public void DeleteTempImages(bool withRetry = true, bool onlyWithoutHandlers = false, bool writeToLog = true, ILoggerService? logger = null)
+    {
+        DeleteTrackedFiles(_tempImages, withRetry, onlyWithoutHandlers, writeToLog, logger ?? CommonLogger.Instance);
+    }
+
+    public void DeleteTempFiles(bool withRetry = true, bool writeToLog = true, ILoggerService? logger = null)
+    {
+        DeleteTrackedFiles(_tempFiles, withRetry, false, writeToLog, logger ?? CommonLogger.Instance);
+    }
+
+    private void DeleteTrackedFiles(List<TempFile> files, bool withRetry, bool onlyWithoutHandlers, bool writeToLog, ILoggerService logger)
+    {
+        lock (_tempFilesLock)
+        {
+            int attempts = withRetry ? 2 : 1;
+
+            for (int attempt = 0; attempt < attempts; attempt++)
             {
-                logger.Log(Constants.LogMessageType.Error, "Error wile deleting temp image: " + ex.Message);
-                notDeleted.Add(tempImage.TempPath);
+                foreach (var file in files.ToArray())
+                {
+                    if (onlyWithoutHandlers && _openedHandlers.Any(handler => Tools.IsPathsEquals(handler.ImgPath, file.TempPath)))
+                        continue;
+
+                    try
+                    {
+                        File.Delete(file.TempPath);
+                        files.Remove(file);
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.Log(Constants.LogMessageType.Error, $"Error while deleting temp file '{file.TempPath}': {ex.Message}");
+                    }
+                }
             }
         }
 
-        if (withRetry && notDeleted.Count > 0)
-        {
-            logger.Log(Constants.LogMessageType.Warning, "Trying to retry deleting temp images");
-            DeleteTempImages(false);
-        }
-        else
-        {
-            if (writeToLog)
-                logger.Log(Constants.LogMessageType.Info, "Temp image files deleted");
-            _tempImages.Clear();
-        }
+        if (writeToLog)
+            logger.Log(Constants.LogMessageType.Info, "Temp files cleanup completed");
     }
 
     public void DeleteImageHandlers(ILoggerService? logger = null)
     {
         logger ??= CommonLogger.Instance;
 
-        foreach (var imageHandler in _openedHandlers)
+        ImageHandler[] handlers;
+
+        // Т.к. CloseHandler может ждать окончания анализа, не общий lock
+        lock (_tempFilesLock)
+            handlers = _openedHandlers.ToArray();
+
+        foreach (var handler in handlers)
         {
             try
             {
-                imageHandler?.CloseHandler();
+                handler.CloseHandler();
+                ForgetHandler(handler);
             }
             catch (Exception ex)
             {
-                logger.Log(Constants.LogMessageType.Error, "Error wile closing opened image handler: " + ex.Message);
+                logger.Log(Constants.LogMessageType.Error, $"Error while closing image handler: {ex.Message}");
             }
         }
 
-        logger.Log(Constants.LogMessageType.Info, "All saved image handlers closed");
-        _openedHandlers.Clear();
-    }
-
-    public void DeleteTempFiles(bool withRetry = true, bool writeToLog = true, ILoggerService? logger = null)
-    {
-        logger ??= CommonLogger.Instance;
-
-        var notDeleted = new List<string>();
-        var processingFiles = _tempFiles.Where(img => File.Exists(img.TempPath));
-
-        foreach (var tempFile in processingFiles)
-        {
-            try
-            {
-                File.Delete(tempFile.TempPath);
-            }
-            catch (Exception ex)
-            {
-                logger.Log(Constants.LogMessageType.Error, "Error wile deleting temp file: " + ex.Message);
-                notDeleted.Add(tempFile.TempPath);
-            }
-        }
-
-        if (withRetry && notDeleted.Count > 0)
-        {
-            logger.Log(Constants.LogMessageType.Warning, "Trying to retry deleting temp files");
-            DeleteTempFiles(false);
-        }
-        else
-        {
-            if (writeToLog)
-                logger.Log(Constants.LogMessageType.Info, "Temp files deleted");
-            _tempFiles.Clear();
-        }
+        logger.Log(Constants.LogMessageType.Info, "Image handler cleanup completed");
     }
 }

@@ -1,5 +1,4 @@
 ﻿using StegoRevealer.StegoCore.AnalysisMethods.ZhilkinCompressionAnalysis;
-using StegoRevealer.StegoCore.CommonLib;
 using StegoRevealer.StegoCore.CommonLib.ScTypes;
 using StegoRevealer.StegoCore.ImageHandlerLib;
 using StegoRevealer.UI.Lib.ParamsHelpers;
@@ -12,19 +11,27 @@ namespace StegoRevealer.UI.Lib.MethodsHelper;
 /// </summary>
 public class ZcaParamsDto : IParamsDto<ZcaParameters>
 {
-    public double RatioThreshold { get; set; } = 0.008;
+    public double CompressionDifferenceThreshold { get; set; } = 0.008;
 
-    public bool UseOverallCompression { get; set; } = true;
+    public bool CombineChannels { get; set; } = true;
 
     public CompressingAlgorithm CompressingAlgorithm { get; set; } = CompressingAlgorithm.ZIP;
 
     public UniqueList<ImgChannel> Channels { get; set; }
         = new UniqueList<ImgChannel> { ImgChannel.Red, ImgChannel.Green, ImgChannel.Blue };
 
-    public TraverseType TraverseType { get; set; } = TraverseType.Horizontal;
+    public bool UseAutomaticBlockSize { get; set; } = false;
 
-    public int BlockWidth { get; set; } = 1;
-    public int BlockHeight { get; set; } = 1;
+    public int AutomaticTargetBlockCount { get; set; } = 1024;
+
+    public int MinimumAutomaticBlockSize { get; set; } = 16;
+
+    public int MaximumAutomaticBlockSize { get; set; } = 64;
+
+    public int? RandomSeed { get; set; }
+
+    public int BlockWidth { get; set; } = 16;
+    public int BlockHeight { get; set; } = 16;
 
     public ZcaParamsDto() { }
 
@@ -37,11 +44,15 @@ public class ZcaParamsDto : IParamsDto<ZcaParameters>
         BlockHeight = parameters.BlockHeight;
         BlockWidth = parameters.BlockWidth;
 
-        RatioThreshold = parameters.RatioThreshold;
-        UseOverallCompression = parameters.UseOverallCompression;
+        CompressionDifferenceThreshold = parameters.CompressionDifferenceThreshold;
+        CombineChannels = parameters.CombineChannels;
         CompressingAlgorithm = parameters.CompressingAlgorithm;
 
-        TraverseType = parameters.TraverseType;
+        UseAutomaticBlockSize = parameters.UseAutomaticBlockSize;
+        AutomaticTargetBlockCount = parameters.AutomaticTargetBlockCount;
+        MinimumAutomaticBlockSize = parameters.MinimumAutomaticBlockSize;
+        MaximumAutomaticBlockSize = parameters.MaximumAutomaticBlockSize;
+        RandomSeed = parameters.RandomSeed;
     }
 
     /// <inheritdoc/>
@@ -57,10 +68,15 @@ public class ZcaParamsDto : IParamsDto<ZcaParameters>
         parameters.BlockHeight = BlockHeight;
         parameters.BlockWidth = BlockWidth;
 
-        parameters.RatioThreshold = RatioThreshold;
-        parameters.UseOverallCompression = UseOverallCompression;
+        parameters.CompressionDifferenceThreshold = CompressionDifferenceThreshold;
+        parameters.CombineChannels = CombineChannels;
         parameters.CompressingAlgorithm = CompressingAlgorithm;
 
-        parameters.TraverseType = TraverseType;
+        parameters.UseAutomaticBlockSize = UseAutomaticBlockSize;
+        parameters.AutomaticTargetBlockCount = AutomaticTargetBlockCount;
+        parameters.MinimumAutomaticBlockSize = MinimumAutomaticBlockSize;
+        parameters.MaximumAutomaticBlockSize = MaximumAutomaticBlockSize;
+        parameters.RandomSeed = RandomSeed;
+
     }
 }

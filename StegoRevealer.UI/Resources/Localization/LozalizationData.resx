@@ -209,7 +209,7 @@
     <value>Параметры</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>Встраивание согласно методике комплексного стегоанализа</value>
+    <value>Встраивание в НЗБ по методике комплексного стегоанализа</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>невозможно определить</value>
@@ -228,6 +228,9 @@
   </data>
   <data name="AnalyzerTab.Results.ZcaMethodTitle" xml:space="preserve">
     <value>Встраивание по методу анализа сжатия по Жилкину</value>
+  </data>
+  <data name="AnalyzerTab.Results.KzchaMethod.ShortInterval" xml:space="preserve">
+    <value>Найден участок длиной {0} бит. Минимум для обнаружения и автоизвлечения - {1} бит.</value>
   </data>
   <data name="AnalyzerTab.Results.KzchaMethod.FoundInterval" xml:space="preserve">
     <value>Обнаружен подозрительный интервал при стегоанализе Коха-Жао</value>
@@ -436,8 +439,8 @@
   <data name="Params.Spa.UseDoubleDirection" xml:space="preserve">
     <value>Использовать двойной проход</value>
   </data>
-  <data name="Params.Fan.ComThreshold" xml:space="preserve">
-    <value>Порог дистанции Махаланобиса центра масс (COM)</value>
+  <data name="Params.Fan.LikelihoodRatioThreshold" xml:space="preserve">
+    <value>Порог отношения правдоподобия</value>
   </data>
   <data name="Params.Kzha.AutoExtract" xml:space="preserve">
     <value>Автоматически извлекать информацию</value>
@@ -455,10 +458,10 @@
     <value>Доступные коэффициенты</value>
   </data>
   <data name="Params.Zca.RatioThreshold" xml:space="preserve">
-    <value>Порог коэффициента сжатия</value>
+    <value>Порог разности степеней сжатия</value>
   </data>
   <data name="Params.Zca.OverallCompression" xml:space="preserve">
-    <value>Анализировать целиком (по всем каналам вместе)</value>
+    <value>Объединять каналы внутри блока</value>
   </data>
   <data name="Params.Zca.CompressMethod.Title" xml:space="preserve">
     <value>Выбор метода сжатия</value>
@@ -485,7 +488,7 @@
     <value>отсутствует</value>
   </data>
   <data name="AnalyzerTab.Results.FanMethodEstimation" xml:space="preserve">
-    <value>Оценка заполненности по методу FAN (HCF-COM)</value>
+    <value>Результат стегоанализа FAN (HCF-COM)</value>
   </data>
   <data name="AnalyzerTab.Results.HidingDetected" xml:space="preserve">
     <value>обнаружено</value>
@@ -613,6 +616,9 @@
   <data name="ApiLauncherTab.Config.HttpsRedirection" xml:space="preserve">
     <value>Перенаправление на HTTPS</value>
   </data>
+  <data name="ApiLauncherTab.Config.MaxConcurrentAnalyses" xml:space="preserve">
+    <value>Максимум одновременных анализов</value>
+  </data>
   <data name="ApiLauncherTab.Config.Title" xml:space="preserve">
     <value>Конфигурация API</value>
   </data>
@@ -639,5 +645,29 @@
   </data>
   <data name="ApiLauncherTab.Config.Https" xml:space="preserve">
     <value>Использовать HTTPS</value>
+  </data>
+  <data name="Params.Zca.AutomaticBlockSize" xml:space="preserve">
+    <value>Подбирать размер блока по изображению</value>
+  </data>
+  <data name="Params.Fan.LikelihoodRatioTooltip" xml:space="preserve">
+    <value>Отношение правдоподобия признаков для стегоизображений и чистых изображений. Порог 1 соответствует равным априорным вероятностям классов; больший порог уменьшает число обнаружений. Решение: ln Λ &gt; ln T. Значение по умолчанию откалибровано на отложенных чистых изображениях.</value>
+  </data>
+  <data name="Params.Kzha.SearchMethod" xml:space="preserve">
+    <value>Area search method</value>
+  </data>
+  <data name="Params.Kzha.SearchHybrid" xml:space="preserve">
+    <value>Hybrid</value>
+  </data>
+  <data name="Params.Kzha.SearchOriginal" xml:space="preserve">
+    <value>Original</value>
+  </data>
+  <data name="Params.Kzha.SearchStegAnalyzer" xml:space="preserve">
+    <value>StegAnalyzer</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequencies" xml:space="preserve">
+    <value>Нормировать ожидаемые частоты</value>
+  </data>
+  <data name="Params.Csa.NormalizeExpectedFrequenciesTooltip" xml:space="preserve">
+    <value>Согласовывать сумму ожидаемых частот с суммой наблюдаемых. Учитывает общее соотношение нулей и единиц в текущей выборке.</value>
   </data>
 </root>

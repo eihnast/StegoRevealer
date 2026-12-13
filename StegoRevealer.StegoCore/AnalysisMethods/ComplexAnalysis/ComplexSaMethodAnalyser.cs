@@ -22,9 +22,11 @@ public class ComplexSaMethodAnalyser
     /// Внутренний метод-прослойка для записи в лог
     /// </summary>
     private Action<string>? _writeToLog = null;
-
     private bool _verboseLog = false;
-
+    private readonly RsResult? _existingRsResult;
+    private readonly StatmResult? _existingStatmResult;
+    private readonly ChiSquareResult? _existingChiSquareResult;
+    private readonly KzhaResult? _existingKzhaResult;
 
     public ComplexSaMethodAnalyser(ImageHandler image)
     {
@@ -36,12 +38,28 @@ public class ComplexSaMethodAnalyser
         Params = parameters;
     }
 
+    internal ComplexSaMethodAnalyser(
+        ComplexSaMethodParameters parameters, 
+        RsResult? rsResult, 
+        StatmResult? statmResult,
+        ChiSquareResult? chiSquareResult = null, 
+        KzhaResult? kzhaResult = null) 
+        : this(parameters)
+    {
+        _existingRsResult = rsResult;
+        _existingStatmResult = statmResult;
+        _existingChiSquareResult = chiSquareResult;
+        _existingKzhaResult = kzhaResult;
+    }
+
     /// <summary>
     /// Запуск стегоанализа
     /// </summary>
     /// <param name="verboseLog">Вести подробный лог</param>
     public ComplexSaMethodResult Analyse(bool verboseLog = false)
     {
+        using var session = AnalysisSession.Enter(Params.Image);
+
         _verboseLog = verboseLog;
         var result = new ComplexSaMethodResult();
         var timer = Stopwatch.StartNew();  // Запуск таймера - подсчёт времени работы непосредственно методов стегоанализа
@@ -51,7 +69,12 @@ public class ComplexSaMethodAnalyser
 
         try
         {
-            AnalyseInner(result).Wait();
+            AnalyseInner(result).GetAwaiter().GetResult();
+            ProcessResults(result, timer);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -61,66 +84,48 @@ public class ComplexSaMethodAnalyser
 
         timer.Stop();  // Остановка таймера
         _writeToLog($"Steganalysis by method '{MethodName}' ended for {timer.ElapsedMilliseconds} ms");
+        result.ElapsedTime = timer.ElapsedMilliseconds;
 
-        return ProcessResults(result, timer);
+        return result;
     }
 
-    public async Task AnalyseInner(ComplexSaMethodResult result)
+    public Task AnalyseInner(ComplexSaMethodResult result)
     {
-        // Запуск комплексного стегоанализа
-        var methodTasks = new List<Task>();
+        using var session = AnalysisSession.Enter(Params.Image);
 
-        var chiSqrMethodHorizontalAnalyzer = new ChiSquareAnalyser(Params.Image);
-        chiSqrMethodHorizontalAnalyzer.Params.TraverseType = TraverseType.Horizontal;
+        result.ChiSquareHorizontalResult = _existingChiSquareResult ?? new ChiSquareAnalyser(Params.Image).Analyse(_verboseLog);
 
-        var chiSqrMethodVerticalAnalyzer = new ChiSquareAnalyser(Params.Image);
-        chiSqrMethodVerticalAnalyzer.Params.TraverseType = TraverseType.Vertical;
+        var verticalChiSquareParameters = new ChiSquareParameters(Params.Image)
+        {
+            TraverseType = TraverseType.Vertical,
+            BlockWidth = 1,
+            BlockHeight = Params.Image.Height
+        };
 
-        var rsMethodAnalyzer = new RsAnalyser(Params.Image);
+        result.ChiSquareVerticalResult = new ChiSquareAnalyser(verticalChiSquareParameters).Analyse(_verboseLog);
+        result.RsResult = _existingRsResult ?? new RsAnalyser(Params.Image).Analyse(_verboseLog);
 
-        var kzhaMethodHorizontalAnalyzer = new KzhaAnalyser(Params.Image);
-        kzhaMethodHorizontalAnalyzer.Params.TraverseType = TraverseType.Horizontal;
+        result.KzhaHorizontalResult = _existingKzhaResult ?? new KzhaAnalyser(Params.Image).Analyse(_verboseLog);
+        result.KzhaVerticalResult = new KzhaAnalyser(new KzhaParameters(Params.Image) { TraverseType = TraverseType.Vertical }).Analyse(_verboseLog);
+        result.StatmResult = _existingStatmResult ?? new StatmAnalyser(Params.Image).Analyse(_verboseLog);
 
-        var kzhaMethodVerticalAnalyzer = new KzhaAnalyser(Params.Image);
-        kzhaMethodVerticalAnalyzer.Params.TraverseType = TraverseType.Horizontal;
+        if (!result.ChiSquareHorizontalResult.MethodSuccessful || !result.ChiSquareVerticalResult.MethodSuccessful ||
+            !result.RsResult.MethodSuccessful || !result.KzhaHorizontalResult.MethodSuccessful ||
+            !result.KzhaVerticalResult.MethodSuccessful || !result.StatmResult.MethodSuccessful)
+            throw new InvalidOperationException("One of analysis methods failed, a decision cannot be calculated");
 
-        var statmAnalyzer = new StatmAnalyser(Params.Image);
-        statmAnalyzer.Params.EntropyCalcSensitivity = 1.1;
+        if (!result.ChiSquareHorizontalResult.HasVolumeEstimate || !result.ChiSquareVerticalResult.HasVolumeEstimate)
+        {
+            result.InsufficientData = true;
+            throw new InvalidOperationException("Insufficient data for a CSA volume estimate; a complex decision cannot be calculated");
+        }
 
-        // Задачи
-        methodTasks.Add(Task.Run(() => {
-            try { result.ChiSquareHorizontalResult = chiSqrMethodHorizontalAnalyzer.Analyse(); }
-            catch { /* Не обрабатываем */ }
-        }));
-        methodTasks.Add(Task.Run(() => {
-            try { result.ChiSquareVerticalResult = chiSqrMethodVerticalAnalyzer.Analyse(); }
-            catch { /* Не обрабатываем */ }
-        }));
-        methodTasks.Add(Task.Run(() => {
-            try { result.RsResult = rsMethodAnalyzer.Analyse(); }
-            catch { /* Не обрабатываем */ }
-        }));
-        methodTasks.Add(Task.Run(() => {
-            try { result.KzhaHorizontalResult = kzhaMethodHorizontalAnalyzer.Analyse(); }
-            catch { /* Не обрабатываем */ }
-        }));
-        methodTasks.Add(Task.Run(() => {
-            try { result.KzhaVerticalResult = kzhaMethodVerticalAnalyzer.Analyse(); }
-            catch { /* Не обрабатываем */ }
-        }));
-        methodTasks.Add(Task.Run(() => {
-            try { result.StatmResult = statmAnalyzer.Analyse(); }
-            catch { /* Не обрабатываем */ }
-        }));
-
-        // Ожидание
-        await Task.WhenAll(methodTasks);
+        return Task.CompletedTask;
     }
 
     private ComplexSaMethodResult ProcessResults(ComplexSaMethodResult complexSaMethodResults, Stopwatch timer)
     {
         int pixelsNum = Params.Image.Width * Params.Image.Height;
-
         // Формирование вывода
         var featuresValues = new SaDecisionFeatures
         {
@@ -140,12 +145,14 @@ public class ComplexSaMethodAnalyser
             PixelsNumber = pixelsNum
         };
 
+        complexSaMethodResults.DecisionFeatures = featuresValues;
         var decisionResult = SteganalysisDecision.Calculate(featuresValues);
 
         complexSaMethodResults.IsHidingDetected = decisionResult.IsHidingDetected;
+        complexSaMethodResults.DecisionScore = decisionResult.Score;
         complexSaMethodResults.DecisionProbability = decisionResult.Probability;
-
         complexSaMethodResults.PixelsNum = pixelsNum;
+
         complexSaMethodResults.ElapsedTime = timer.ElapsedMilliseconds;
 
         return complexSaMethodResults;

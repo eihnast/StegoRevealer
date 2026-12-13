@@ -1,371 +1,430 @@
 ﻿using StegoRevealer.StegoCore.AnalysisMethods.StatisticalMetrics.Entities;
 using StegoRevealer.StegoCore.CommonLib;
-using StegoRevealer.StegoCore.CommonLib.Exceptions;
-using StegoRevealer.StegoCore.ScMath;
-using static Plotly.NET.StyleParam.Range;
 
 namespace StegoRevealer.StegoCore.AnalysisMethods.StatisticalMetrics.Calculators;
 
+/*
+ * Монич, Ю. И. Оценки качества для анализа цифровых изображений 
+ * / Ю. И. Монич, В. В. Старовойтов // Искусственный интеллект. – 2008. – № 4. – С. 376–386.
+ * https://www.researchgate.net/publication/236593352_Ocenki_kacestva_dla_analiza_cifrovyh_izobrazenij
+ */
 public class SharpnessCalculator
 {
     private readonly StatmParameters _params;
-
-    private readonly object _lock = new object();
 
     public SharpnessCalculator(StatmParameters parameters)
     {
         _params = parameters;
     }
 
-
-    // Вычисление оценки резкости
     public double CalcSharpness()
     {
+        using var session = AnalysisSession.Enter(_params.Image);
+
+        if (_params.SharpnessCalcExtremumsNeighborhoodSize < 1)
+            throw new ArgumentOutOfRangeException(nameof(_params.SharpnessCalcExtremumsNeighborhoodSize));
+
+        // П.1. Выделяем краевые пиксели, используя детектор границ.
         var canny = CannyEdgeDetection();
-        var edgesImar = canny.EdgePixelsArray;  // Матрица граничных пискелей по методу Канни
-        var directionsImar = canny.SobelOperatorResult.Direction;  // Матрица направлений в радиантах
-        var anglesImar = GetAngles(directionsImar, repairNegativeAngles: true);  // Получаем матрицу углов из значений направлений в радиантах
+        var edges = canny.EdgePixelsArray;
         var gimar = canny.GrayscaledPixelsArray;
+        var directions = canny.SobelOperatorResult.Direction;
 
-        int height = edgesImar.GetLength(0);
-        int width = edgesImar.GetLength(1);
+        int height = gimar.GetLength(0);
+        int width = gimar.GetLength(1);
 
-        double maxSharpness = 0.0;
-
-        Parallel.For(0, height, y =>  // Обходим матрицу граничных пикселей
+        var maxima = AnalysisParallel.ExecuteInParts(height, (start, end) =>
         {
-            double localSharpness = 0.0;
+            double maximum = 0;
 
-            for (int x = 0; x < width; x++)
+            for (int y = start; y < end; y++)
             {
-                var currentPixel = edgesImar[y, x];
-                if (currentPixel != 0)  // Если это граничный пиксель т.е. - пиксель weak или strong
+                if (y % 32 == 0)
+                    AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+                for (int x = 0; x < width; x++)
                 {
-                    List<PixelInfo> pixelsOnLine = new();
-                    int maxOffset = _params.SharpnessCalcExtremumsNeighborhoodSize;  // Максимальное смещение = размеру окрестности, в пределах которой ищем экстремумы
-
-                    // Находим крайние пиксели прямой
-                    double k = Math.Tan(anglesImar[y, x]);  // y = kx, условно, с центром в центре текущего пикселя, k = тангенс угла из матрицы углов
-
-                    // Вырожденный случай горизонтали
-                    if (k.Equals(0))
-                    {
-                        for (int localX = Math.Max(x - maxOffset, 0); localX < Math.Min(x + maxOffset, width - 1); localX++)
-                            pixelsOnLine.Add(new PixelInfo { Y = y, X = localX });
-                    }
-                    else
-                    {
-                        double maxX = maxOffset + 0.5;
-                        double maxY = maxOffset + 0.5;
-                        double yForMaxX = k * maxX;
-                        double xForMaxY = maxY / k;
-
-                        PixelInfo pixelOffset;
-                        if ((yForMaxX > 0 && yForMaxX <= maxY) || (yForMaxX < 0 && yForMaxX >= -maxY))
-                            pixelOffset = new PixelInfo() { Y = (int)Math.Ceiling(yForMaxX + 0.5) - 1, X = maxOffset };
-                        else if ((xForMaxY > 0 && xForMaxY <= maxX) || (xForMaxY < 0 && xForMaxY >= -maxX))
-                            pixelOffset = new PixelInfo() { Y = maxOffset, X = (int)Math.Ceiling(xForMaxY + 0.5) - 1 };
-                        else
-                            throw new CalculationException($"Line coordinates error with: k = {k}, yForMaxX = {yForMaxX}, xForMaxY = {xForMaxY}");
-
-                        var firstPixel = new PixelInfo() { Y = y + pixelOffset.Y, X = x + pixelOffset.X };
-                        var secondPixel = new PixelInfo() { Y = y - pixelOffset.Y, X = x - pixelOffset.X };
-
-                        if (firstPixel.Y > height - 1 || firstPixel.Y < 0 || firstPixel.X > width - 1 || firstPixel.X < 0)
-                            firstPixel = new PixelInfo { Y = y, X = x };
-                        if (secondPixel.Y > height - 1 || secondPixel.Y < 0 || secondPixel.X > width - 1 || secondPixel.X < 0)
-                            secondPixel = new PixelInfo { Y = y, X = x };
-
-                        // Применяем алгоритм Брезенхэма
-                        pixelsOnLine = PixelsTools.GetPixelsOnLine(firstPixel.Y, firstPixel.X, secondPixel.Y, secondPixel.X);
-                    }
-
-                    // Обогащаем значениями пикселей
-                    for (int i = 0; i < pixelsOnLine.Count; i++)
-                        pixelsOnLine[i].Value = gimar[pixelsOnLine[i].Y, pixelsOnLine[i].X];
-
-                    // Вычисления
-                    PixelInfo? minPixel = null, maxPixel = null;
-                    byte min = 255;  // a
-                    byte max = 0;  // b
-
-                    foreach (var p in pixelsOnLine)
-                    {
-                        if (p.Value < min)
-                        {
-                            min = p.Value;
-                            minPixel = p;
-                        }
-                        if (p.Value > max)
-                        {
-                            max = p.Value;
-                            maxPixel = p;
-                        }
-                    }
-                    if (minPixel == null || maxPixel == null)
+                    if (edges[y, x] == 0)
                         continue;
 
-                    double distance = Math.Sqrt(Math.Pow(minPixel.Y - maxPixel.Y, 2) + Math.Pow(minPixel.X - maxPixel.X, 2));  // w
+                    // П.2. Определяем направление градиента краевого пикселя.
+                    double vx = Math.Cos(directions[y, x]);
+                    double vy = Math.Sin(directions[y, x]);
 
-                    localSharpness = Math.Abs(max - min) / distance;
+                    // Ограничиваем профиль квадратной окрестностью заданного размера.
+                    int radius = _params.SharpnessCalcExtremumsNeighborhoodSize;
+                    double scale = radius / Math.Max(Math.Abs(vx), Math.Abs(vy));
+                    int dx = (int)Math.Round(vx * scale);
+                    int dy = (int)Math.Round(vy * scale);
+
+                    // П.3-4. Находим ближайшие экстремумы текущего перехода и вычисляем Si.
+                    double sharpness = LineSharpness(gimar, y, x, dy, dx);
+
+                    // П.5. Сохраняем максимум по всем краевым пикселям обрабатываемой части.
+                    maximum = Math.Max(maximum, sharpness);
                 }
             }
 
-            lock (_lock)
-            {
-                if (localSharpness > maxSharpness)
-                    maxSharpness = localSharpness;
-            }
+            return maximum;
         });
 
-        return maxSharpness;
+        // П.5. Максимальное значение из всех Si - оценка резкости изображения.
+        return maxima.Max();
     }
 
-    // Детектор определения границ Канни
+    private static double LineSharpness(byte[,] gimar, int y, int x, int dy, int dx)
+    {
+        // Ядра Собеля/Щарра дают направление увеличения яркости.
+        // Вдоль градиента ищем максимум, в противоположную сторону - минимум.
+        var max = FindNearestExtremum(gimar, y, x, dy, dx, findMaximum: true);
+        var min = FindNearestExtremum(gimar, y, x, -dy, -dx, findMaximum: false);
+
+        double distanceX = max.X - min.X;
+        double distanceY = max.Y - min.Y;
+        double distance = Math.Sqrt(distanceX * distanceX + distanceY * distanceY);  // w
+
+        return distance == 0 ? 0 : (max.Value - min.Value) / distance;
+    }
+
+    // Идём от краевого пикселя по одной стороне профиля до первого разворота яркости.
+    // При равных значениях сохраняем ближайшую к краевому пикселю точку плато.
+    // Если разворота нет, возвращаем достигнутый экстремум в пределах радиуса и изображения
+    private static (int Y, int X, int Value) FindNearestExtremum(
+        byte[,] gimar, int y, int x, int offsetY, int offsetX, bool findMaximum)
+    {
+        int height = gimar.GetLength(0);
+        int width = gimar.GetLength(1);
+        var extremum = (Y: y, X: x, Value: (int)gimar[y, x]);
+
+        int dx = Math.Abs(offsetX);
+        int dy = -Math.Abs(offsetY);
+        int stepX = offsetX > 0 ? 1 : -1;
+        int stepY = offsetY > 0 ? 1 : -1;
+        int steps = Math.Max(dx, -dy);
+        long error = (long)dx + dy;
+
+        // Алгоритм Брезенхэма. Начинаем с центрального пикселя и двигаемся наружу,
+        // поэтому обрезка у границы изображения не меняет направление профиля.
+        for (int i = 0; i < steps; i++)
+        {
+            long twice = 2 * error;
+
+            if (twice >= dy)
+            {
+                error += dy;
+                x += stepX;
+            }
+
+            if (twice <= dx)
+            {
+                error += dx;
+                y += stepY;
+            }
+
+            if (y < 0 || y >= height || x < 0 || x >= width)
+                break;
+
+            int value = gimar[y, x];
+
+            if (findMaximum ? value < extremum.Value : value > extremum.Value)
+                break;
+
+            if (findMaximum ? value > extremum.Value : value < extremum.Value)
+                extremum = (y, x, value);
+        }
+
+        return extremum;
+    }
+
+    // Детектор границ Канни.
     public CannyEdgeDetectionResult CannyEdgeDetection()
     {
+        using var session = AnalysisSession.Enter(_params.Image);
+
         var imar = _params.Image.ImgArray;
         var gimar = PixelsTools.ToGrayscale(imar, _params.SharpnessCalcUseAveragedGrayscale);
 
-        // Noise Reduction. Применение фильтра Гаусса
-        var guassKernel = MathMethods.GenerateGuassianKernel(_params.SharpnessCalcGuassianKernelSize, _params.SharpnessCalcGuassianKernelSigma);
-        var blurredImar = PixelsTools.DoubleToByteMatrix(MathMethods.Convolution(PixelsTools.ByteToDoubleMatrix(gimar), guassKernel));
+        // Noise Reduction. Применение нормированного фильтра Гаусса.
+        var blurredImar = GaussianFilter(gimar, _params.SharpnessCalcGuassianKernelSize, _params.SharpnessCalcGuassianKernelSigma);
 
-        // Gradient Calculation
+        // Gradient Calculation.
         var sobelResult = ApplySobelOperator(blurredImar, _params.SharpnessCalcUseScharrOperator);
 
-        // Non-Maximum Suppression
-        var supressedImar = NonMaximumSuppression(sobelResult.Intensity, sobelResult.Direction);
+        // Non-Maximum Suppression. Оставляем локальные максимумы вдоль направления градиента.
+        var suppressedImar = NonMaximumSuppression(sobelResult.Magnitude, sobelResult.Direction);
 
-        // Double threshold
-        var processedImar = DoubleThreshold(supressedImar, _params.SharpnessCalcCannyDownThreshold, _params.SharpnessCalcCannyUpThreshold);
+        // Double threshold.
+        // SharpnessCalcCannyUpThreshold - доля максимального градиента для верхнего порога.
+        // SharpnessCalcCannyDownThreshold - доля верхнего порога для нижнего порога.
+        double highThresholdRatio = _params.SharpnessCalcCannyUpThreshold;
+        double lowToHighThresholdRatio = _params.SharpnessCalcCannyDownThreshold;
+        var processedImar = DoubleThreshold(suppressedImar, highThresholdRatio, lowToHighThresholdRatio);
 
-        // Edge Tracking by Hysteresis
+        // Edge Tracking by Hysteresis. Прослеживаем все слабые пиксели, связанные с сильными.
         var finalImar = ApplyHysteresis(processedImar);
 
         return new CannyEdgeDetectionResult
         {
             EdgePixelsArray = finalImar,
             GrayscaledPixelsArray = gimar,
-            SobelOperatorResult = sobelResult
+            SobelOperatorResult = new SobelOperatorResult
+            {
+                // Байтовая матрица предназначена для отображения; в расчётах выше используется Magnitude.
+                Intensity = PixelsTools.DoubleToByteMatrix(sobelResult.Magnitude),
+                Direction = sobelResult.Direction
+            }
         };
     }
 
-    // Детектор определения границ Собеля
-    public byte[,] SobelEdgeDetection()
+    internal static byte[,] GaussianFilter(byte[,] source, int size, double sigma)
     {
-        var imar = _params.Image.ImgArray;
-        var gimar = PixelsTools.ToGrayscale(imar, _params.SharpnessCalcUseAveragedGrayscale);
+        if (size < 1 || size % 2 == 0)
+            throw new ArgumentOutOfRangeException(nameof(size), "Gaussian kernel size must be positive and odd.");
 
-        var sobelResult = ApplySobelOperator(gimar, _params.SharpnessCalcUseScharrOperator);
-        return sobelResult.Intensity;
+        if (!double.IsFinite(sigma) || sigma <= 0)
+            throw new ArgumentOutOfRangeException(nameof(sigma));
+
+        int height = source.GetLength(0);
+        int width = source.GetLength(1);
+        int radius = size / 2;
+        var kernel = new double[size];
+        double kernelSum = 0;
+
+        for (int i = 0; i < size; i++)
+        {
+            double distance = (i - radius) / sigma;
+
+            kernel[i] = Math.Exp(-distance * distance / 2);
+            kernelSum += kernel[i];
+        }
+
+        for (int i = 0; i < size; i++)
+            kernel[i] /= kernelSum;
+
+        var temporary = new double[height, width];
+        var result = new byte[height, width];
+
+        // Горизонтальный проход. У границ учитываем только существующих соседей
+        // и нормируем по сумме фактически использованных коэффициентов.
+        AnalysisParallel.For(0, height, y =>
+        {
+            for (int x = 0; x < width; x++)
+            {
+                double value = 0;
+                double weightsSum = 0;
+
+                for (int k = 0; k < size; k++)
+                {
+                    int pixelX = x + k - radius;
+
+                    if (pixelX < 0 || pixelX >= width)
+                        continue;
+
+                    value += source[y, pixelX] * kernel[k];
+                    weightsSum += kernel[k];
+                }
+
+                temporary[y, x] = value / weightsSum;
+            }
+        });
+
+        // Вертикальный проход. Дробные значения сохраняются до окончательного результата.
+        AnalysisParallel.For(0, height, y =>
+        {
+            for (int x = 0; x < width; x++)
+            {
+                double value = 0;
+                double weightsSum = 0;
+
+                for (int k = 0; k < size; k++)
+                {
+                    int pixelY = y + k - radius;
+
+                    if (pixelY < 0 || pixelY >= height)
+                        continue;
+
+                    value += temporary[pixelY, x] * kernel[k];
+                    weightsSum += kernel[k];
+                }
+
+                // Округляем один раз при переходе к восьмибитной яркости.
+                result[y, x] = PixelsTools.ToLimitedByte(Math.Round(value / weightsSum));
+            }
+        });
+
+        return result;
     }
 
+    // Детектор границ Собеля.
+    public byte[,] SobelEdgeDetection()
+    {
+        using var session = AnalysisSession.Enter(_params.Image);
+
+        var imar = _params.Image.ImgArray;
+        var gimar = PixelsTools.ToGrayscale(imar, _params.SharpnessCalcUseAveragedGrayscale);
+        var sobelResult = ApplySobelOperator(gimar, _params.SharpnessCalcUseScharrOperator);
+
+        return PixelsTools.DoubleToByteMatrix(sobelResult.Magnitude);
+    }
 
     #region Operator kernels
 
-    // Ядро оператора Собеля для вертикальных изменений
-    private static double[,] ySobel
+    // Ядра ориентированы в сторону увеличения яркости:
+    // положительный Gx направлен вправо, положительный Gy - вниз по матрице изображения.
+    private static readonly double[,] xSobel = new double[,]
     {
-        get
-        {
-            return new double[,] {
-                {  1,  2,  1 },
-                {  0,  0,  0 },
-                { -1, -2, -1 } };
-        }
-    }
-    // Ядро оператора Собеля для горизонтальных изменений
-    private static double[,] xSobel
-    {
-        get
-        {
-            return new double[,] {
-                { 1, 0, -1 },
-                { 2, 0, -2 },
-                { 1, 0, -1 } };
-        }
-    }
+        { -1, 0, 1 },
+        { -2, 0, 2 },
+        { -1, 0, 1 }
+    };
 
-    // Ядро оператора Щарра для вертикальных изменений
-    private static double[,] yScharr
+    private static readonly double[,] ySobel = new double[,]
     {
-        get
-        {
-            return new double[,] {
-                {  3,  10,  3 },
-                {  0,   0,  0 },
-                { -3, -10, -3 } };
-        }
-    }
-    // Ядро оператора Щарра для горизонтальных изменений
-    private static double[,] xScharr
+        { -1, -2, -1 },
+        {  0,  0,  0 },
+        {  1,  2,  1 }
+    };
+
+    private static readonly double[,] xScharr = new double[,]
     {
-        get
-        {
-            return new double[,] {
-                { 3,  0, -3  },
-                { 10, 0, -10 },
-                { 3,  0, -3  } };
-        }
-    }
+        {  -3, 0,  3 },
+        { -10, 0, 10 },
+        {  -3, 0,  3 }
+    };
+
+    private static readonly double[,] yScharr = new double[,]
+    {
+        { -3, -10, -3 },
+        {  0,   0,  0 },
+        {  3,  10,  3 }
+    };
 
     #endregion
 
-    // Применяет оператор Собеля для выделения краевых пикселей и расчёта направлений градиента
-    private SobelOperatorResult ApplySobelOperator(byte[,] pixelsMatrix, bool useScharrOperator = false)
+    // Применяет оператор Собеля/Щарра и возвращает силу градиента и его направление.
+    private static (double[,] Magnitude, double[,] Direction) ApplySobelOperator(byte[,] pixelsMatrix, bool useScharrOperator)
     {
         int height = pixelsMatrix.GetLength(0);
         int width = pixelsMatrix.GetLength(1);
+        var magnitudes = new double[height, width];
+        var directions = new double[height, width];
 
-        // Применение оператора
-        int kernelOffset = 1;  // Ширина окрестности пикселя для применения оператора
-        var sharpnessImar = new byte[height, width];
-        var gradientDirections = new double[height, width];
+        if (height < 3 || width < 3)
+            return (magnitudes, directions);
 
         double[,] yKernel = useScharrOperator ? yScharr : ySobel;
         double[,] xKernel = useScharrOperator ? xScharr : xSobel;
 
-        Parallel.For(0, height, y =>
+        // Градиент определяем только при наличии полной окрестности 3x3.
+        AnalysisParallel.For(1, height - 1, y =>
         {
-            for (int x = 0; x < width; x++)
+            for (int x = 1; x < width - 1; x++)
             {
-                double Gy = 0.0;
-                double Gx = 0.0;
+                double gx = 0;
+                double gy = 0;
 
-                for (int kernelY = -kernelOffset; kernelY <= kernelOffset; kernelY++)
-                {
-                    for (int kernelX = -kernelOffset; kernelX <= kernelOffset; kernelX++)
+                for (int kernelY = -1; kernelY <= 1; kernelY++)
+                    for (int kernelX = -1; kernelX <= 1; kernelX++)
                     {
-                        int pixelY = y + kernelY;
-                        int pixelX = x + kernelX;
-                        if (pixelY >= height || pixelY < 0 || pixelX >= width || pixelX < 0)
-                            continue;
+                        int value = pixelsMatrix[y + kernelY, x + kernelX];
 
-                        Gy += pixelsMatrix[pixelY, pixelX] * yKernel[kernelY + kernelOffset, kernelX + kernelOffset];
-                        Gx += pixelsMatrix[pixelY, pixelX] * xKernel[kernelY + kernelOffset, kernelX + kernelOffset];
+                        gx += value * xKernel[kernelY + 1, kernelX + 1];
+                        gy += value * yKernel[kernelY + 1, kernelX + 1];
                     }
-                }
 
-                byte newByte = PixelsTools.ToLimitedByte(Math.Sqrt(Math.Pow(Gy, 2) + Math.Pow(Gx, 2)));  // Sqrt(Gy * Gy + Gx * Gx)
-                sharpnessImar[y, x] = newByte;
-
-                gradientDirections[y, x] = Math.Atan2(Gy, Gx);  //  * (180 / Math.PI)
+                magnitudes[y, x] = Math.Sqrt(gx * gx + gy * gy);
+                directions[y, x] = Math.Atan2(gy, gx);
             }
         });
 
-        return new SobelOperatorResult
-        {
-            Intensity = sharpnessImar,
-            Direction = gradientDirections
-        };
+        return (magnitudes, directions);
     }
 
-    // Формирует матрицу углов в градусов из матрицы значений углов в радиантах
-    private static double[,] GetAngles(double[,] directions, bool repairNegativeAngles = true)
+    // "Сжатие границ": оставляем локальные максимумы силы градиента вдоль его направления.
+    private static double[,] NonMaximumSuppression(double[,] magnitudes, double[,] directions)
     {
-        const double angleConst = 180 / Math.PI;
+        int height = magnitudes.GetLength(0);
+        int width = magnitudes.GetLength(1);
+        var suppressed = new double[height, width];
 
-        var angles = new double[directions.GetLength(0), directions.GetLength(1)];
-        for (int i = 0; i < angles.GetLength(0); i++)
-            for (int j = 0; j < angles.GetLength(1); j++)
-                angles[i, j] = directions[i, j] * angleConst;
+        if (height < 3 || width < 3)
+            return suppressed;
 
-        if (repairNegativeAngles)
+        AnalysisParallel.For(1, height - 1, y =>
         {
-            for (int i = 0; i < angles.GetLength(0); i++)
-                for (int j = 0; j < angles.GetLength(1); j++)
-                    if (angles[i, j] < 0)
-                        angles[i, j] += 360;
-        }
-
-        return angles;
-    }
-
-    // "Сжатие границ": оставляем минимум значимых для границы перепада пикселей
-    private static byte[,] NonMaximumSuppression(byte[,] pixelsArray, double[,] directionsArray)
-    {
-        int height = pixelsArray.GetLength(0);
-        int width = pixelsArray.GetLength(1);
-
-        var supressedArray = new byte[height, width];
-        for (int i = 0; i < height; i++)
-            for (int j = 0; j < width; j++)
-                supressedArray[i, j] = 0;
-
-        var angles = GetAngles(directionsArray, repairNegativeAngles: false);  // Не исправляем отрицательные углы!
-
-        // Здесь добавляем 180, т.к. направление тут не важно - важнен сам угол (превращаем обработку 8 углов в 4)
-        // (через какие пиксели проходит условная линия, далее учитываем 4 варианта: вертикаль, горизонталь и две диагонали)
-        for (int i = 0; i < angles.GetLength(0); i++)
-            for (int j = 0; j < angles.GetLength(1); j++)
-                if (angles[i, j] < 0)
-                    angles[i, j] += 180;
-
-        Parallel.For(0, height, y =>
-        {
-            for (int x = 0; x < width; x++)
+            for (int x = 1; x < width - 1; x++)
             {
-                int q = 255;
-                int r = 255;
+                double angle = directions[y, x] * (180 / Math.PI);
 
-                if ((angles[y, x] is >= 0 and < 22.5) || (angles[y, x] is >= 157.5 and <= 180))  // Angle 0
+                if (angle < 0)
+                    angle += 180;
+
+                double first;
+                double second;
+
+                if (angle < 22.5 || angle >= 157.5)
                 {
-                    if (x + 1 >= width || x - 1 < 0)
-                        continue;
-                    q = pixelsArray[y, x + 1];
-                    r = pixelsArray[y, x - 1];
+                    first = magnitudes[y, x - 1];
+                    second = magnitudes[y, x + 1];
                 }
-                else if (angles[y, x] is >= 22.5 and < 67.5)  // Angle 45
+                else if (angle < 67.5)
                 {
-                    if (y + 1 >= height || y - 1 < 0 || x + 1 >= width || x - 1 < 0)
-                        continue;
-                    q = pixelsArray[y + 1, x - 1];
-                    r = pixelsArray[y - 1, x + 1];
+                    first = magnitudes[y - 1, x - 1];
+                    second = magnitudes[y + 1, x + 1];
                 }
-                else if (angles[y, x] is >= 67.5 and < 112.5)  // Angle 90
+                else if (angle < 112.5)
                 {
-                    if (y + 1 >= height || y - 1 < 0)
-                        continue;
-                    q = pixelsArray[y + 1, x];
-                    r = pixelsArray[y - 1, x];
+                    first = magnitudes[y - 1, x];
+                    second = magnitudes[y + 1, x];
                 }
-                else if (angles[y, x] is >= 112.5 and < 157.5)  // Angle 135
-                {
-                    if (y + 1 >= height || y - 1 < 0 || x + 1 >= width || x - 1 < 0)
-                        continue;
-                    q = pixelsArray[y - 1, x - 1];
-                    r = pixelsArray[y + 1, x + 1];
-                }
-
-                if (pixelsArray[y, x] >= q && pixelsArray[y, x] >= r)
-                    supressedArray[y, x] = pixelsArray[y, x];
-            }
-        });
-
-        return supressedArray;
-    }
-
-    // Прогон через двойной порог: выравнивает значения пикселей до 3 уровней (сильный, слабый, 0), где границы - преимущественно сильные пиксели
-    private byte[,] DoubleThreshold(byte[,] pixelsArray, double downThreshold = 0.09, double upThreshold = 0.15)
-    {
-        int height = pixelsArray.GetLength(0);
-        int width = pixelsArray.GetLength(1);
-        var result = new byte[height, width];
-
-        byte maxPixelValue = pixelsArray.Cast<byte>().Max();
-        double highThresholdValue = maxPixelValue * upThreshold;
-        double lowThresholdValue = highThresholdValue * downThreshold;
-
-        Parallel.For(0, height, y =>
-        {
-            for (int x = 0; x < width; x++)
-            {
-                if (pixelsArray[y, x] >= highThresholdValue)
-                    result[y, x] = _params.SharpnessCalcStrongPixel;
-                else if (pixelsArray[y, x] < lowThresholdValue)
-                    result[y, x] = 0;
                 else
+                {
+                    first = magnitudes[y - 1, x + 1];
+                    second = magnitudes[y + 1, x - 1];
+                }
+
+                if (magnitudes[y, x] >= first && magnitudes[y, x] >= second)
+                    suppressed[y, x] = magnitudes[y, x];
+            }
+        });
+
+        return suppressed;
+    }
+
+    /// <summary>
+    /// Разделяет пиксели на сильные, слабые и фон по силе градиента.
+    /// </summary>
+    /// <param name="highThresholdRatio">Доля максимального градиента для верхнего порога, (0; 1].</param>
+    /// <param name="lowToHighThresholdRatio">Доля верхнего порога для нижнего порога, (0; 1].</param>
+    private byte[,] DoubleThreshold(double[,] magnitudes, double highThresholdRatio, double lowToHighThresholdRatio)
+    {
+        if (!double.IsFinite(highThresholdRatio) || highThresholdRatio <= 0 || highThresholdRatio > 1)
+            throw new ArgumentOutOfRangeException(nameof(highThresholdRatio));
+
+        if (!double.IsFinite(lowToHighThresholdRatio) || lowToHighThresholdRatio <= 0 || lowToHighThresholdRatio > 1)
+            throw new ArgumentOutOfRangeException(nameof(lowToHighThresholdRatio));
+
+        int height = magnitudes.GetLength(0);
+        int width = magnitudes.GetLength(1);
+        var result = new byte[height, width];
+        double maximum = 0;
+
+        foreach (double value in magnitudes)
+            maximum = Math.Max(maximum, value);
+
+        if (maximum == 0)
+            return result;
+
+        double highThreshold = maximum * highThresholdRatio;
+        double lowThreshold = highThreshold * lowToHighThresholdRatio;
+
+        AnalysisParallel.For(0, height, y =>
+        {
+            for (int x = 0; x < width; x++)
+            {
+                if (magnitudes[y, x] >= highThreshold)
+                    result[y, x] = _params.SharpnessCalcStrongPixel;
+                else if (magnitudes[y, x] >= lowThreshold)
                     result[y, x] = _params.SharpnessCalcWeakPixel;
             }
         });
@@ -373,37 +432,49 @@ public class SharpnessCalculator
         return result;
     }
 
-    // Гистерезис: попытка избавиться от слабых пикселей, переведя их в сильные или 0 в зависимости от пиксельного контекста в окрестности
+    // Гистерезис: сохраняем слабые пиксели, связанные с сильными через цепочку соседей.
     private byte[,] ApplyHysteresis(byte[,] pixelsArray)
     {
         int height = pixelsArray.GetLength(0);
         int width = pixelsArray.GetLength(1);
-        var result = new byte[height, width];
+        byte strong = _params.SharpnessCalcStrongPixel;
+        byte weak = _params.SharpnessCalcWeakPixel;
 
-        byte strongPixel = _params.SharpnessCalcStrongPixel;
+        if (strong == 0 || weak == 0 || strong == weak)
+            throw new ArgumentException("Edge markers must be distinct and nonzero.");
 
-        Parallel.For(0, height, y =>
+        var result = (byte[,])pixelsArray.Clone();
+        var pending = new Queue<int>();
+
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                if (result[y, x] == strong)
+                    pending.Enqueue(y * width + x);
+
+        int processed = 0;
+
+        while (pending.TryDequeue(out int point))
+        {
+            if ((processed++ & 4095) == 0)
+                AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+            int y = point / width;
+            int x = point % width;
+
+            for (int yy = Math.Max(0, y - 1); yy <= Math.Min(height - 1, y + 1); yy++)
+                for (int xx = Math.Max(0, x - 1); xx <= Math.Min(width - 1, x + 1); xx++)
+                    if (result[yy, xx] == weak)
+                    {
+                        result[yy, xx] = strong;
+                        pending.Enqueue(yy * width + xx);
+                    }
+        }
+
+        AnalysisParallel.For(0, height, y =>
         {
             for (int x = 0; x < width; x++)
-            {
-                result[y, x] = pixelsArray[y, x];
-                if (pixelsArray[y, x] == _params.SharpnessCalcWeakPixel)
-                {
-                    bool strong = false;
-                    for (int localY = Math.Max(y - 1, 0); localY <= Math.Min(y + 1, height - 1); localY++)
-                        for (int localX = Math.Max(x - 1, 0); localX <= Math.Min(x + 1, width - 1); localX++)
-                            if (pixelsArray[localY, localX] == strongPixel && !(localY == y && localX == x))
-                            {
-                                strong = true;
-                                break;
-                            }
-
-                    if (strong)
-                        result[y, x] = strongPixel;
-                    else
-                        result[y, x] = 0;
-                }
-            }
+                if (result[y, x] == weak)
+                    result[y, x] = 0;
         });
 
         return result;

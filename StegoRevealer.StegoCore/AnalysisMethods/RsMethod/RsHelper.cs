@@ -27,11 +27,12 @@ public static class RsHelper
     /// <summary>
     /// Стандартная функция регулярности
     /// </summary>
-    public static int DefaultRegularityFunction(IEnumerable<int> nums)
+    public static int DefaultRegularityFunction(int[] nums)
     {
         int sum = 0;
-        for (int i = 0; i < nums.Count() - 1; i++)
-            sum += Math.Abs(nums.ElementAt(i + 1) - nums.ElementAt(i));
+        for (int i = 0; i < nums.Length - 1; i++)
+            sum += Math.Abs(nums[i + 1] - nums[i]);
+
         return sum;
     }
 
@@ -59,22 +60,17 @@ public static class RsHelper
     /// Стандартная функция нулевого флиппинга
     /// </summary>
     public static int DefaultFlipNone(int value) => value;
-
-
     // Вспомогательные методы реализации метода Regular-Singular
-
     /// <summary>
     /// Метод инвертирования маски
     /// </summary>
-    public static int[] InvertMask(int[] mask) =>
+    public static int[] InvertMask(int[] mask) => 
         mask.Select(x => x * -1).ToArray();
-
     /// <summary>
     /// Метод получения стандартной инвертированной маски
     /// </summary>
     public static int[] GetDefaultInvertedMask() =>
         InvertMask(DefaultFlippingMask);
-
     /// <summary>
     /// Метод определения типа группы
     /// </summary>
@@ -91,9 +87,8 @@ public static class RsHelper
 
         throw new CalculationException("Error while processing group type definition");
     }
-    public static RsGroupType DefineGroupType((int beforeFlippingResult, int afterFlippingResult) regularityResult) =>
+    public static RsGroupType DefineGroupType((int beforeFlippingResult, int afterFlippingResult) regularityResult) => 
         DefineGroupType(regularityResult.beforeFlippingResult, regularityResult.afterFlippingResult);
-
     /// <summary>
     /// Применить функции флиппинга к группе
     /// </summary>

@@ -20,7 +20,7 @@ public class SteganalysisResultsDto
 {
     // CSA
     public SaMethodExecutionState MethodChiSqrState { get; private set; } = SaMethodExecutionState.NotExecuted;
-    public double ChiSqrMessageRelativeVolume { get; private set; } = 0.0;
+    public double? ChiSqrMessageRelativeVolume { get; private set; }
     public List<string> ChiSqrErrors { get; private set; } = new();
 
     // RS
@@ -36,7 +36,8 @@ public class SteganalysisResultsDto
     // FAN (HCF-COM)
     public SaMethodExecutionState MethodFanState { get; private set; } = SaMethodExecutionState.NotExecuted;
     public bool IsFanHidingDetected { get; private set; } = false;
-    public double? FanMahalanobisDistance { get; private set; } = 0.0;
+    public double? FanMahalanobisDistance { get; private set; }
+    public double? FanDecisionScore { get; private set; }
     public List<string> FanErrors { get; private set; } = new();
 
     // ZCA
@@ -47,6 +48,7 @@ public class SteganalysisResultsDto
     // KZHA
     public SaMethodExecutionState MethodKzhaState { get; private set; } = SaMethodExecutionState.NotExecuted;
     public bool KzhaSuspiciousIntervalIsFound { get; private set; } = false;
+    public int? KzhaShortIntervalBits { get; private set; }
     public double KzhaThreshold { get; private set; } = 0.0;
     public ScIndexPair? KzhaCoefficients { get; private set; } = null;
     public int KzhaMessageBitsVolume { get; private set; } = 0;
@@ -67,7 +69,8 @@ public class SteganalysisResultsDto
     // COMPLEX
     public SaMethodExecutionState ComplexMethodState { get; private set; } = SaMethodExecutionState.NotExecuted;
     public bool IsHidingDetected { get; private set; }
-    public double DecisionPobability { get; private set; } = 0.0;
+    public double DecisionScore { get; private set; } = 0.0;
+    public double? DecisionPobability { get; private set; }
     public List<string> ComplexMethodErrors { get; private set; } = new();
 
     // 
@@ -87,7 +90,7 @@ public class SteganalysisResultsDto
         if (chiRes is not null)
         {
             MethodChiSqrState = GetMethodState(chiRes);
-            ChiSqrMessageRelativeVolume = chiRes.MessageRelativeVolume;
+            ChiSqrMessageRelativeVolume = chiRes.VolumeEstimate;
             ChiSqrErrors = GetErrorsEntries(chiRes);
         }
 
@@ -110,6 +113,7 @@ public class SteganalysisResultsDto
             MethodFanState = GetMethodState(fanRes);
             IsFanHidingDetected = fanRes.IsHidingDetected;
             FanMahalanobisDistance = fanRes.MahalanobisDistance;
+            FanDecisionScore = fanRes.DecisionScore;
             FanErrors = GetErrorsEntries(fanRes);
         }
 
@@ -124,6 +128,7 @@ public class SteganalysisResultsDto
         {
             MethodKzhaState = GetMethodState(kzhaRes);
             KzhaSuspiciousIntervalIsFound = kzhaRes.SuspiciousIntervalIsFound;
+            KzhaShortIntervalBits = kzhaRes.ShortIntervalBits;
             KzhaThreshold = kzhaRes.Threshold;
             KzhaCoefficients = kzhaRes.Coefficients;
             KzhaMessageBitsVolume = kzhaRes.MessageBitsVolume;
@@ -148,6 +153,7 @@ public class SteganalysisResultsDto
         {
             ComplexMethodState = GetMethodState(complexSaResult);
             IsHidingDetected = complexSaResult.IsHidingDetected;
+            DecisionScore = complexSaResult.DecisionScore;
             DecisionPobability = complexSaResult.DecisionProbability;
             ComplexMethodErrors = GetErrorsEntries(complexSaResult);
         }

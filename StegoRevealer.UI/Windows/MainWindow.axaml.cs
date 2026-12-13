@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using Avalonia.Threading;
+using System.Collections.Generic;
 using Avalonia.Controls;
 using Avalonia.Media;
 using StegoRevealer.Common;
@@ -34,12 +36,39 @@ public partial class MainWindow : Window
         _vm.TurnToAnalyzer();
     }
 
-    private static void MainWindow_Closing(object? sender, WindowClosingEventArgs e)
+    private bool _closing = false;
+    private bool _canClose = false;
+
+    private async void MainWindow_Closing(object? sender, WindowClosingEventArgs e)
     {
-        Configurator.SaveConfig();
-        TempManager.Instance.DeleteImageHandlers();
-        TempManager.Instance.DeleteTempImages();
-        TempManager.Instance.DeleteTempFiles();
+        if (_canClose)
+            return;
+
+        e.Cancel = true;  // Отменяем текущую попытку закрытия, т.е. ещё не можем закрыть
+
+        if (_closing)  // Если уже запустили действия закрытия - игнорируем
+            return;
+        _closing = true;
+
+        try
+        {
+            if (_vm is not null)
+                await _vm.StopBackgroundOperations();
+        }
+        catch (Exception ex)
+        {
+            CommonLogger.LogError($"Error while stopping background operations: {ex.Message}");
+        }
+        finally
+        {
+            Configurator.SaveConfig();
+            TempManager.Instance.DeleteImageHandlers();
+            TempManager.Instance.DeleteTempImages();
+            TempManager.Instance.DeleteTempFiles();
+
+            _canClose = true;
+            Dispatcher.UIThread.Post(Close);  // Вызовет этот же обработчик, теперь с _canClose = true
+        }
     }
 
     private void UpdateHeaderBtnSelection(Button selectedBtn)

@@ -83,7 +83,7 @@
 		<Setter Property="FontStyle" Value="Italic"/>
 		<Setter Property="Foreground" Value="#FFECECEC"/>
 		<Setter Property="TextWrapping" Value="Wrap"/>
-		<Setter Property="Height" Value="40"/>
+		<Setter Property="MinHeight" Value="40"/>
 		<Setter Property="Padding" Value="0 1 0 0"/>
 		<Setter Property="Margin" Value="10 0 0 0"/>
 		<Setter Property="VerticalAlignment" Value="Center"/>

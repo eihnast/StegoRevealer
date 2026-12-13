@@ -17,7 +17,13 @@ public static class WinConsole
     [DllImport("kernel32.dll")] 
     private static extern IntPtr GetStdHandle(int nStdHandle);
 
-    [DllImport("kernel32.dll")] 
+    [DllImport("kernel32.dll")]
+    private static extern bool SetStdHandle(int nStdHandle, IntPtr handle);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetFileType(IntPtr handle);
+
+    [DllImport("kernel32.dll")]
     private static extern bool GetConsoleMode(IntPtr hConsoleHandle, out uint lpMode);
 
     [DllImport("kernel32.dll")] 
@@ -41,22 +47,38 @@ public static class WinConsole
 
     public static void ConnectConsole()
     {
-        if (_attached)
+        if (_attached || !OperatingSystem.IsWindows())
             return;
 
-        if (!AttachConsole(ATTACH_PARENT_PROCESS))
-            AllocConsole();
+        IntPtr output = GetStdHandle(STD_OUTPUT_HANDLE);
+        IntPtr error = GetStdHandle(STD_ERROR_HANDLE);
+        IntPtr input = GetStdHandle(STD_INPUT_HANDLE);
+        bool outputRedirected = IsRedirected(output);
+        bool errorRedirected = IsRedirected(error);
+        bool inputRedirected = IsRedirected(input);
+        if (outputRedirected && errorRedirected)
+        {
+            ReopenStandardStreams();
+            return;
+        }
+
+        if (!AttachConsole(ATTACH_PARENT_PROCESS) && !AllocConsole())
+            return;
 
         _attached = true;
+        // После подключения к консоли сохраняем перенаправленные потоки родительского процесса.
+        if (outputRedirected)
+            SetStdHandle(STD_OUTPUT_HANDLE, output);
+        if (errorRedirected)
+            SetStdHandle(STD_ERROR_HANDLE, error);
+        if (inputRedirected)
+            SetStdHandle(STD_INPUT_HANDLE, input);
 
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        var cpOut = (int)GetConsoleOutputCP();
-        var cpIn = (int)GetConsoleCP();
-        _encOut = Encoding.GetEncoding(cpOut);
-        _encIn = Encoding.GetEncoding(cpIn);
-
-        Console.OutputEncoding = _encOut;
-        Console.InputEncoding = _encIn;
+        var outputCodePage = (int)GetConsoleOutputCP();
+        var inputCodePage = (int)GetConsoleCP();
+        _encOut = outputCodePage > 0 ? Encoding.GetEncoding(outputCodePage) : Console.OutputEncoding;
+        _encIn = inputCodePage > 0 ? Encoding.GetEncoding(inputCodePage) : Console.InputEncoding;
 
         ReopenStandardStreams();
 
@@ -78,12 +100,12 @@ public static class WinConsole
 
         // stdout
         var stdOut = Console.OpenStandardOutput();
-        var writerOut = new StreamWriter(stdOut, encOut) { AutoFlush = true };
+        var writerOut = new StreamWriter(stdOut, GetStreamEncoding(STD_OUTPUT_HANDLE, encOut)) { AutoFlush = true };
         Console.SetOut(writerOut);
 
         // stderr
         var stdErr = Console.OpenStandardError();
-        var writerErr = new StreamWriter(stdErr, encOut) { AutoFlush = true };
+        var writerErr = new StreamWriter(stdErr, GetStreamEncoding(STD_ERROR_HANDLE, encOut)) { AutoFlush = true };
         Console.SetError(writerErr);
 
         // stdin
@@ -91,6 +113,12 @@ public static class WinConsole
         var readerIn = new StreamReader(stdIn, encIn);
         Console.SetIn(readerIn);
     }
+
+    private static bool IsRedirected(IntPtr handle) =>
+        handle != IntPtr.Zero && handle != new IntPtr(-1) && GetFileType(handle) != 0 && !GetConsoleMode(handle, out _);
+
+    private static Encoding GetStreamEncoding(int handle, Encoding consoleEncoding) =>
+        IsRedirected(GetStdHandle(handle)) ? new UTF8Encoding(false) : consoleEncoding;
 
     private static void TryEnableVtProcessing(int stdHandle)
     {

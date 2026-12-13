@@ -225,7 +225,7 @@ public class Histogram : Control
         double y0,
         Func<double, double> valueToY)
     {
-        // --- Подписи (без измерений — «карманы») ---
+        // --- Подписи (без измерений - «карманы») ---
         double fontSize = 12;
         double indent = fontSize / 2.0;
 
@@ -259,11 +259,11 @@ public class Histogram : Control
         // --- «Прицельные» направляющие и подписи у осей при наведении ---
         if (_hoverPoint is Point hp && plot.Contains(hp))
         {
-            // Горизонтальная (параллельно X) — от оси Y до курсора
+            // Горизонтальная (параллельно X) - от оси Y до курсора
             var yH = Math.Clamp(hp.Y, plot.Top, plot.Bottom);
             context.DrawLine(_guidePen, new Point(plot.Left, yH), new Point(Math.Clamp(hp.X, plot.Left, plot.Right), yH));
 
-            // Вертикальная (параллельно Y) — от оси X (нулевая линия, при необходимости клэмпим в рамки) до курсора
+            // Вертикальная (параллельно Y) - от оси X (нулевая линия, при необходимости клэмпим в рамки) до курсора
             double yBaseClamped = Math.Clamp(y0, plot.Top, plot.Bottom);
             var xV = Math.Clamp(hp.X, plot.Left, plot.Right);
             context.DrawLine(_guidePen, new Point(xV, yBaseClamped), new Point(xV, yH));
@@ -311,7 +311,7 @@ public class Histogram : Control
         if (Values == null || Values.Count == 0) return;
 
         var p = e.GetPosition(this);
-        // Начало выделения — только если внутри графика
+        // Начало выделения - только если внутри графика
         if (!_lastPlotRect.Contains(p)) return;
 
         _isDragging = true;
@@ -360,7 +360,7 @@ public class Histogram : Control
         e.Pointer.Capture(null);
 
         var sel = GetSelectionRectClamped();
-        // Порог — хотя бы 5 px по ширине
+        // Порог - хотя бы 5 px по ширине
         if (sel.Width >= 5 && Values != null && Values.Count > 1)
         {
             int n = Values.Count;

@@ -1,4 +1,7 @@
+using System;
+using StegoRevealer.Common;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -10,12 +13,15 @@ namespace StegoRevealer.UI.Views.MainWindowViews;
 public partial class ApiLauncherView : UserControl
 {
     private ApiLauncherViewModel _vm = null!;
+    private ScrollViewer? _logsScrollViewer;
+    private bool _logScrollPending;
 
     public ApiLauncherView()
     {
         InitializeComponent();
 
         base.Loaded += ApiLauncherView_Loaded;
+        LogsTb.TemplateApplied += LogsTb_TemplateApplied;
     }
 
     private void ApiLauncherView_Loaded(object? sender, RoutedEventArgs e)
@@ -26,29 +32,38 @@ public partial class ApiLauncherView : UserControl
             BindLaunchBtnStopText();
         else
             BindLaunchBtnStartText();
+
+        QueueLogScroll();
     }
 
     private async void LaunchApiBtn_Click(object sender, RoutedEventArgs e)
     {
         LaunchApiBtn.IsEnabled = false;
         LoadingOverlay.IsVisible = true;
-        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Render);
 
-        if (_vm.IsApiLaunched)
+        try
         {
-            BindLaunchBtnStartText();
-            await _vm.StopApi();
-            SettingsPanel.IsEnabled = true;
-        }
-        else
-        {
-            BindLaunchBtnStopText();
-            SettingsPanel.IsEnabled = false;
-            await _vm.LaunchApi();
-        }
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Render);
 
-        LoadingOverlay.IsVisible = false;
-        LaunchApiBtn.IsEnabled = true;
+            if (_vm.IsApiLaunched)
+                await _vm.StopApi();
+            else
+                await _vm.LaunchApi();
+        }
+        catch (Exception ex)
+        {
+            CommonLogger.LogError($"API operation failed: {ex.Message}");
+        }
+        finally
+        {
+            if (_vm.IsApiLaunched)
+                BindLaunchBtnStopText();
+            else
+                BindLaunchBtnStartText();
+
+            LoadingOverlay.IsVisible = false;
+            LaunchApiBtn.IsEnabled = true;
+        }
     }
 
     private void RemoveLaunchBtnBinding() => BindingOperations.GetBindingExpressionBase(LaunchApiBtn, Button.ContentProperty)?.Dispose();
@@ -73,12 +88,25 @@ public partial class ApiLauncherView : UserControl
         });
     }
 
-    private void LogsTb_TextChanged(object? sender, Avalonia.Controls.TextChangedEventArgs e)
+    private void LogsTb_TemplateApplied(object? sender, TemplateAppliedEventArgs e)
     {
-        if (sender is TextBox tb)
+        _logsScrollViewer = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
+        QueueLogScroll();
+    }
+
+    private void LogsTb_TextChanged(object? sender, TextChangedEventArgs e) => QueueLogScroll();
+
+    private void QueueLogScroll()
+    {
+        if (!IsLoaded || _logScrollPending)
+            return;
+
+        _logScrollPending = true;
+        Dispatcher.UIThread.Post(() =>
         {
-            // tb.UpdateLayout();
-            tb.CaretIndex = tb.Text?.Length ?? 0;
-        }
+            _logScrollPending = false;
+            if (IsLoaded)
+                _logsScrollViewer?.ScrollToEnd();
+        }, DispatcherPriority.Background);
     }
 }

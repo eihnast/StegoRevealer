@@ -1,10 +1,10 @@
-﻿using Accord;
-
-namespace StegoRevealer.StegoCore.ScMath;
+﻿namespace StegoRevealer.StegoCore.ScMath;
 
 /// <summary>
 /// Apache-реализация оценки по критерию Хи-квадрат
 /// </summary>
+// https://commons.apache.org/proper/commons-math/javadocs/api-3.6.1/src-html/org/apache/commons/math3/special/Gamma.html
+[Obsolete]
 public static class ChiSquareApache
 {
 

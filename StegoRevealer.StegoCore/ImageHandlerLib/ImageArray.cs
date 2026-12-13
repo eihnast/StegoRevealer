@@ -1,7 +1,4 @@
-﻿using System.Threading.Channels;
-using StegoRevealer.StegoCore.CommonLib;
-
-namespace StegoRevealer.StegoCore.ImageHandlerLib;
+﻿namespace StegoRevealer.StegoCore.ImageHandlerLib;
 
 /// <summary>
 /// Единый массив пикселей изображения
@@ -26,9 +23,9 @@ public class ImageArray
     public int Depth { get; set; } = 0;
 
     /// <summary>
-    /// Следует ли возвращать значения цветов с инвертированными НЗБ
+    /// Представление с инвертированным НЗБ
     /// </summary>
-    internal bool LsbInvertedGetter { get; set; } = false;
+    public LsbInvertedImageArray Inverted => new(this);
 
 
     /// <summary>
@@ -36,12 +33,14 @@ public class ImageArray
     /// </summary>
     public bool IsEmpty
     {
-        get 
+        get
         {
-            return Depth <= 0 || Height <= 0 || Width <= 0; 
+            return Depth <= 0 || Height <= 0 || Width <= 0;
         }
     }
 
+
+    internal ScImage Image => _img!;
 
     public ImageArray(ScImage img)
     {
@@ -52,7 +51,7 @@ public class ImageArray
         Depth = img.Depth;
     }
 
-
+    
     /// <summary>
     /// Вывод всех значений массива пикселей
     /// </summary>
@@ -68,7 +67,7 @@ public class ImageArray
                 string str = "(";
                 for (int k = 0; k < Depth; k++)
                     str += $"{_img[y, x][k]}, ";
-                str = str[0..-2] + ")";
+                str = str[..^2] + ")";
                 output.Write($"{str} ");
             }
             output.WriteLine();
@@ -83,7 +82,7 @@ public class ImageArray
         get { return Get(y, x); }
         set { Set(y, x, value); }
     }
-    
+
     public byte this[int y, int x, int z]
     {
         get { return Get(y, x, z); }
@@ -96,16 +95,7 @@ public class ImageArray
     public ScPixel Get(int y, int x)
     {
         if (_img is not null)
-        {
-            if (LsbInvertedGetter)
-            {
-                var pixel = _img[y, x];
-                foreach (ImgChannel channel in Enum.GetValues(typeof(ImgChannel)))
-                    pixel[(int)channel] = PixelsTools.InvertLsb(pixel[(int)channel], 1);
-                return pixel;
-            }
             return _img[y, x];
-        }
         else
             return new ScPixel();
     }
@@ -117,14 +107,6 @@ public class ImageArray
     {
         if (_img is null)
             return 0;
-
-        if (LsbInvertedGetter)
-        {
-            var value = _img[y, x][z];
-            value = PixelsTools.InvertLsb(value, 1);
-            return value;
-        }
-
         return _img[y, x][z];
     }
 
@@ -133,11 +115,8 @@ public class ImageArray
     /// </summary>
     public void Set(int y, int x, ScPixel value)
     {
-        if (_img is null)
-            return;
-
-        for(int i = 0; i < Math.Min(value.Length, _img[y, x].Length); i++)
-            Set(y, x, i, value[i]);
+        if (_img is not null)
+            _img[y, x] = value;
     }
 
     /// <summary>
@@ -146,10 +125,6 @@ public class ImageArray
     public void Set(int y, int x, int z, byte value)
     {
         if (_img is not null)
-        {
-            var pixel = _img[y, x];
-            pixel[z] = value;
-            _img[y, x] = pixel;
-        }
+            _img.SetPixel(y, x, z, value);
     }
 }

@@ -31,6 +31,8 @@ public class StatmRequest : BaseAnalysisRequest
     public bool BlurCalcUseAveragedGrayscale { get; set; } = false;
 
     public int ContrastCalcWindowCenterSize { get; set; } = 3;
+    public int ContrastCalcWindowOuterSize { get; set; } = 9;
+    public bool ContrastCalcUseScale { get; set; } = true;
     public bool ContrastCalcUseAveragedGrayscale { get; set; } = false;
 
     public EntropyMethods EntropyMethods { get; set; } = EntropyMethods.Shennon | EntropyMethods.Renyi;
@@ -64,6 +66,8 @@ public class StatmRequest : BaseAnalysisRequest
 
             ContrastCalcUseAveragedGrayscale = ContrastCalcUseAveragedGrayscale,
             ContrastCalcWindowCenterSize = ContrastCalcWindowCenterSize,
+            ContrastCalcWindowOuterSize = ContrastCalcWindowOuterSize,
+            ContrastCalcUseScale = ContrastCalcUseScale,
 
             EntropyCalcSensitivity = EntropyCalcSensitivity,
             EntropyCalcUseAveragedGrayscale = EntropyCalcUseAveragedGrayscale,

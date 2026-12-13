@@ -15,6 +15,7 @@ public class Logger : IDisposable
     public string FileSuffix { get; set; } = string.Empty;
 
 
+    private readonly object _logLock = new object();
     private bool _isDisposed = false;
     public void Dispose()
     {
@@ -23,16 +24,16 @@ public class Logger : IDisposable
     }
     protected virtual void Dispose(bool disposing)
     {
-        if (_isDisposed)
-            return;
-
-        if (disposing)
+        lock (_logLock)
         {
-            _logWriter?.Close();
-            _logWriter?.Dispose();
-        }
+            if (_isDisposed)
+                return;
 
-        _isDisposed = true;
+            if (disposing)
+                CloseLog();
+
+            _isDisposed = true;
+        }
     }
     ~Logger() => Dispose(false);
 
@@ -80,7 +81,7 @@ public class Logger : IDisposable
     {
         if (_logWriter is null)
             CreateLogWriter();
-        
+
         if (_timer.ElapsedMilliseconds >= MaxLogTime)
         {
             _timer.Restart();
@@ -119,8 +120,15 @@ public class Logger : IDisposable
 
     private void LogInner(string message, Constants.LogMessageType type, bool lineFeed)
     {
-        string dateTimePrefix = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss:fff ");
-        string typePrefix = Constants.LogPrefixDictionary[type];
-        WriteStringInLog(dateTimePrefix + typePrefix + message, lineFeed);
+        lock (_logLock)
+        {
+            if (_isDisposed)
+                return;
+
+            string dateTimePrefix = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss:fff ");
+            string typePrefix = Constants.LogPrefixDictionary[type];
+            WriteStringInLog(dateTimePrefix + typePrefix + message, lineFeed);
+        }
     }
+
 }

@@ -382,7 +382,15 @@ public class HiderViewModel : MainWindowViewModelBaseChild
     public Bitmap? DrawnImageSource
     {
         get => _drawedImageSource;
-        private set => this.RaiseAndSetIfChanged(ref _drawedImageSource, value);
+        private set
+        {
+            var previous = _drawedImageSource;
+            this.RaiseAndSetIfChanged(ref _drawedImageSource, value);
+
+            //Удаляем старое
+            if (!ReferenceEquals(previous, value))
+                previous?.Dispose();
+        }
     }
     private Bitmap? _drawedImageSource;  // Источник для отображения
 
@@ -664,7 +672,7 @@ public class HiderViewModel : MainWindowViewModelBaseChild
             };
             _lsbParameters.Channels.Clear();
             _lsbParameters.Channels.AddRange(channels);
-        }    
+        }
 
         if (_kzhParameters is not null)
         {
@@ -744,7 +752,12 @@ public class HiderViewModel : MainWindowViewModelBaseChild
 
         if (file is not null)
         {
-            File.Copy(CurrentResults!.NewFilePath, file.Path.LocalPath, true);
+            var format = Path.GetExtension(file.Path.LocalPath).ToLowerInvariant() == ".bmp" ? ImageFormat.Bmp : ImageFormat.Png;
+            var image = CurrentResults!.CoveredImageHandler;
+
+            if (image is not null)
+                await Task.Run(() => image.Save(file.Path.LocalPath, format));
+
             CommonLogger.LogInfo($"Saved covered image file: '{file.Path.LocalPath}'");
         }
     }
@@ -765,7 +778,11 @@ public class HiderViewModel : MainWindowViewModelBaseChild
     public void ResetResults()
     {
         if (CurrentResults?.CoveredImageHandler is not null)
+        {
+            CurrentResults.CoveredImageHandler.CloseHandler();
             TempManager.Instance.ForgetHandler(CurrentResults.CoveredImageHandler);
+        }
+
         CurrentResults = null;
     }
 

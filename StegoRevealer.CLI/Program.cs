@@ -8,6 +8,6 @@ public static class Program
     public static void Main(string[] args)
     {
         CommonLogger.LogInfo($"Started with command line args: {string.Join(", ", args)}");
-        CommandLineParser.HandleCommand(args).Wait();
+        Environment.ExitCode = CommandLineParser.HandleCommand(args).GetAwaiter().GetResult();
     }
 }

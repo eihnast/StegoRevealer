@@ -1,13 +1,15 @@
 ﻿using StegoRevealer.StegoCore.CommonLib;
-using System.ComponentModel;
 
 namespace StegoRevealer.StegoCore.AnalysisMethods.StatisticalMetrics.Calculators;
 
+/*
+ * Монич, Ю. И. Мера оценки резкости цифрового изображения 
+ * / Ю. И. Монич, В. В. Старовойтов // Доклады БГУИР.  – 2011. – Т. 55, № 1. – С. 80–84.
+ * https://cyberleninka.ru/article/n/mera-otsenki-rezkosti-tsifrovogo-izobrazheniya
+ */
 public class BlurCalculator
 {
     private readonly StatmParameters _params;
-
-    private readonly object _locker = new object();
 
     public BlurCalculator(StatmParameters parameters)
     {
@@ -17,69 +19,70 @@ public class BlurCalculator
     // Вычисление оценки размытости
     public double CalcBlur()
     {
-        var imar = _params.Image.ImgArray;
-        var gimar = PixelsTools.ToGrayscale(imar, _params.BlurCalcUseAveragedGrayscale);
+        int k1 = _params.BlurCalcFilterSizeK1;
+        int k2 = _params.BlurCalcFilterSizeK2;
 
-        var blurredImarB1 = ApplyAverageFilter(gimar, _params.BlurCalcFilterSizeK1);
-        var blurredImarB2 = ApplyAverageFilter(gimar, _params.BlurCalcFilterSizeK2);
+        if (k2 <= k1)
+            throw new ArgumentException("Second filter size must be greater than first", nameof(_params.BlurCalcFilterSizeK2));
 
-        int MN = imar.Height * imar.Width;
-        double C = 0.0;
-        Parallel.For(0, imar.Height, () => 0.0, (y, state, localSum) =>
-        {
-            for (int x = 0; x < imar.Width; x++)
-                localSum += Math.Abs((double)(blurredImarB1[y, x] - blurredImarB2[y, x]) / MN);
-            return localSum;
-        },
-        localSum =>
-        {
-            lock (_locker)
-            {
-                C += localSum;
-            }
-        });
+        using var session = AnalysisSession.Enter(_params.Image);
 
-        return 1 / C;  // Возвращаем обратное: чем выше число, тем больше размытость
+        var gimar = PixelsTools.ToGrayscale(_params.Image.ImgArray, _params.BlurCalcUseAveragedGrayscale);
+
+        var blurredImarB1 = ApplyAverageFilter(gimar, k1);
+        var blurredImarB2 = ApplyAverageFilter(gimar, k2);
+
+        double meanDifference = CalculateMeanAbsoluteDifference(blurredImarB1, blurredImarB2);
+
+        // Возвращаем обратное: чем выше число, тем больше размытость
+        return meanDifference == 0 ? double.PositiveInfinity : 1.0 / meanDifference;
     }
 
-    private static byte[,] ApplyAverageFilter(byte[,] pixelsArray, int filterSize)
+    internal static double[,] ApplyAverageFilter(byte[,] source, int filterSize)
     {
-        int height = pixelsArray.GetLength(1);
-        int width = pixelsArray.GetLength(0);
-        byte[,] result = new byte[width, height];
+        ArgumentOutOfRangeException.ThrowIfLessThan(filterSize, 1);
 
-        int filterOffset = filterSize / 2;
+        if (filterSize % 2 == 0)
+            throw new ArgumentException("Filter size must be odd", nameof(filterSize));
 
-        Parallel.For(0, height, y =>
+        int height = source.GetLength(0);
+        int width = source.GetLength(1);
+        int radius = filterSize / 2;
+        var output = new double[height, width];
+
+        PixelNeighborhoodTools.DoOnSums(source, radius, (y, sums) =>
         {
             for (int x = 0; x < width; x++)
             {
-                int averageSum = 0;
-                int pixelCount = 0;
+                long pixelsNum = PixelNeighborhoodTools.GetPixelsNum(
+                    y, x, height, width, radius);
 
-                // Проходим по окну фильтра
-                for (int filterX = -filterOffset; filterX <= filterOffset; filterX++)
-                {
-                    for (int filterY = -filterOffset; filterY <= filterOffset; filterY++)
-                    {
-                        int imageX = x + filterX;
-                        int imageY = y + filterY;
-
-                        // Проверяем, находится ли точка в пределах изображения
-                        if (imageX >= 0 && imageX < width && imageY >= 0 && imageY < height)
-                        {
-                            averageSum += pixelsArray[imageX, imageY];
-                            pixelCount++;
-                        }
-                    }
-                }
-
-                // Вычисляем среднее значение и присваиваем его текущему пикселю в результирующем изображении
-                byte averageValue = (byte)(averageSum / pixelCount);
-                result[x, y] = averageValue;
+                output[y, x] = (double)sums[x] / pixelsNum;
             }
         });
 
-        return result;
+        return output;
+    }
+
+    private static double CalculateMeanAbsoluteDifference(double[,] first, double[,] second)
+    {
+        int height = first.GetLength(0);
+        int width = first.GetLength(1);
+        var totals = new double[height];
+
+        AnalysisParallel.For(0, height, y =>
+        {
+            double total = 0;
+            for (int x = 0; x < width; x++)
+                total += Math.Abs(first[y, x] - second[y, x]);
+
+            totals[y] = total;
+        });
+
+        double difference = 0;
+        foreach (double value in totals)
+            difference += value;
+
+        return difference / ((double)height * width);
     }
 }

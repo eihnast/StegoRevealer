@@ -48,6 +48,13 @@
 						  Foreground="#FFE6E6E6" FontSize="12"
 						  Margin="0 5 0 0"/>
 				
+				<CheckBox Name="IsNormalizeExpectedFrequenciesChecked" Content="{Binding L[Params.Csa.NormalizeExpectedFrequencies]}"
+						  IsChecked="{Binding Path=NormalizeExpectedFrequencies}"
+                          ToolTip.Tip="{Binding L[Params.Csa.NormalizeExpectedFrequenciesTooltip]}"
+                          Background="{x:Null}" BorderBrush="#FFE0E0E0"
+						  Foreground="#FFE6E6E6" FontSize="12"
+						  Margin="0 5 0 0"/>
+
 				<DockPanel Name="UnifyingCategoriesThresholdGroup" 
 						   LastChildFill="True" 
 						   Margin="0 15 0 0" HorizontalAlignment="Left">

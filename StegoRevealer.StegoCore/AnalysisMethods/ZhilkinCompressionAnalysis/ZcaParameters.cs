@@ -1,31 +1,31 @@
-﻿using StegoRevealer.StegoCore.ImageHandlerLib;
-using StegoRevealer.StegoCore.CommonLib.ScTypes;
+﻿using StegoRevealer.StegoCore.CommonLib.ScTypes;
+using StegoRevealer.StegoCore.ImageHandlerLib;
 using StegoRevealer.StegoCore.ImageHandlerLib.Blocks;
-using StegoRevealer.StegoCore.CommonLib;
 
 namespace StegoRevealer.StegoCore.AnalysisMethods.ZhilkinCompressionAnalysis;
 
 /// <summary>
-/// Параметры метода стегоанализа ZCA
+/// Параметры метода стегоанализа сжатием по Жилкину.
 /// </summary>
 public class ZcaParameters
 {
     private ImageHandler _image;
+    private ImageBlocks? _blocks;
+    private int _blockWidth = 16;
+    private int _blockHeight = 16;
 
     /// <summary>
-    /// Изображение
+    /// Анализируемое изображение
     /// </summary>
     public ImageHandler Image
     {
         get => _image;
         set
         {
-            if (BlockWidth == _image.Width || BlockWidth > value.Width)
-                BlockWidth = value.Width;
-            if (BlockHeight == _image.Height || BlockHeight > value.Height)
-                BlockHeight = value.Height;
+            ArgumentNullException.ThrowIfNull(value);
+
             _image = value;
-            UpdateBlocks(false);
+            _blocks = null;
         }
     }
 
@@ -36,173 +36,161 @@ public class ZcaParameters
         = new UniqueList<ImgChannel> { ImgChannel.Red, ImgChannel.Green, ImgChannel.Blue };
 
     /// <summary>
-    /// Матрица блоков изображения
+    /// Порог абсолютной разности степеней сжатия исходного блока и блока
+    /// со случайными НЗБ: |Lисх - Lслуч| / N, где N - число исходных байтов.
+    /// Блок считается подозрительным, если разность не превышает порог.
     /// </summary>
-    public ImageBlocks ImgBlocks { get; private set; }
+    public double CompressionDifferenceThreshold { get; set; } = 0.024;  
+    // 0.008 (меньше ошибок 1 рода) / 0.016 ("золотая середина") / 0.024 (пока что эмпирически лучшее в SR)
 
     /// <summary>
-    /// Вертикальный обход по массиву пикселей<br/>
-    /// Горизонтальный обход: сначала слева направо, потом сверху вниз<br/>
-    /// Вертикальный обход: сначала сверху вниз, потом слева направо
+    /// Объединять выбранные каналы внутри каждого блока в одну последовательность.
+    /// Если false - каждый канал анализируется отдельно, затем решения каналов
+    /// объединяются строгим большинством. Поканальный режим экспериментальный.
     /// </summary>
-    public TraverseType TraverseType { get; set; } = TraverseType.Horizontal;
+    public bool CombineChannels { get; set; } = true;
 
     /// <summary>
-    /// Порог средней разности степени сжатия для определения встраивания
-    /// </summary>
-    public double RatioThreshold { get; set; } = 0.008;
-
-    /// <summary>
-    /// Использовать ли сжатие всего изображения (а не поканально)
-    /// </summary>
-    public bool UseOverallCompression { get; set; } = true;
-    
-    /// <summary>
-    /// Алгоритм сжатия
+    /// Алгоритм сжатия.
     /// </summary>
     public CompressingAlgorithm CompressingAlgorithm { get; set; } = CompressingAlgorithm.ZIP;
 
+    /// <summary>
+    /// Начальное значение генератора случайных НЗБ.
+    /// </summary>
+    public int? RandomSeed { get; set; }
 
-    // Параметры блоков - влияют на формирование матрицы блоков
 
-    private int _blockWidth;
-    private int _blockHeight;
+    // Размеры блоков. Неполные блоки справа и снизу всегда отбрасываются.
 
     /// <summary>
-    /// Ширина анализируемого блока
+    /// Ручная ширина блока. Используется, когда UseAutomaticBlockSize = false.
     /// </summary>
     public int BlockWidth
     {
         get => _blockWidth;
         set
         {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+
             _blockWidth = value;
-            UpdateBlocks();
+            _blocks = null;
         }
     }
 
     /// <summary>
-    /// Высота анализируемого блока
+    /// Ручная высота блока. Используется, когда UseAutomaticBlockSize = false.
     /// </summary>
     public int BlockHeight
     {
         get => _blockHeight;
         set
         {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+
             _blockHeight = value;
-            UpdateBlocks();
+            _blocks = null;
+        }
+    }
+
+    /// <summary>
+    /// Подбирать сторону блока по площади изображения.
+    /// </summary>
+    public bool UseAutomaticBlockSize { get; set; } = true;
+
+    /// <summary>
+    /// Целевоео число блоков.
+    /// </summary>
+    public int AutomaticTargetBlockCount { get; set; } = 1024;
+
+    /// <summary>
+    /// Минимальная сторона автоматически выбранного блока.
+    /// </summary>
+    public int MinimumAutomaticBlockSize { get; set; } = 16;
+
+    /// <summary>
+    /// Максимальная сторона автоматически выбранного блока.
+    /// </summary>
+    public int MaximumAutomaticBlockSize { get; set; } = 64;
+
+    /// <summary>
+    /// Матрица блоков.
+    /// Пересоздаётся при смене изображения или размера блока.
+    /// </summary>
+    public ImageBlocks ImgBlocks
+    {
+        get
+        {
+            var size = GetRealBlockSize();
+
+            if (_blocks is null || !ReferenceEquals(_blocks.Image, Image) || _blocks.BlockWidth != size.Width || _blocks.BlockHeight != size.Height)
+            {
+                var blockParameters = new ImageBlocksParameters(Image, size.Width, size.Height)
+                {
+                    OnlyWholeBlocks = true
+                };
+
+                _blocks = new ImageBlocks(blockParameters);
+            }
+
+            return _blocks;
         }
     }
 
 
     public ZcaParameters(ImageHandler image)
     {
+        ArgumentNullException.ThrowIfNull(image);
         _image = image;
-        _blockWidth = 16;
-        _blockHeight = 16;
-
-        var blockParameters = new ImageBlocksParameters(Image, BlockWidth, BlockHeight);
-        ImgBlocks = new ImageBlocks(blockParameters);
-    }
-
-    // Вспомогательные методы
-
-    /// <summary>
-    /// Пересоздаёт матрицу блоков, если ширина или высота блока изменились
-    /// </summary>
-    private void UpdateBlocks(bool onlyForAnotherSizes = true)
-    {
-        if (!onlyForAnotherSizes || (BlockWidth != ImgBlocks.BlockWidth || BlockHeight != ImgBlocks.BlockHeight))
-        {
-            var blockParameters = new ImageBlocksParameters(Image, BlockWidth, BlockHeight);
-            ImgBlocks = new ImageBlocks(blockParameters);
-        }
     }
 
     /// <summary>
-    /// Возвращает параметры обхода для текущих параметров метода стегоанализа
+    /// Возвращает реальные ширину и высоту блока.
     /// </summary>
-    public BlocksTraverseOptions GetTraversalOptions() =>
-        new BlocksTraverseOptions(channels: Channels, traverseType: TraverseType);
-
-    /// <summary>
-    /// Автоматически вычисляет порог. При изменении размеров блока необходимо вызвать заново.
-    /// </summary>
-    public async Task SetAutomaticThreshold()
+    public (int Width, int Height) GetRealBlockSize()
     {
-        if (Image is not null)
+        if (!UseAutomaticBlockSize)
         {
-            double estimatedNoiseLevel = await EstimateNoise();
-            int pixelsPerBlock = BlockHeight * BlockWidth;
+            if (BlockWidth > Image.Width || BlockHeight > Image.Height)
+                throw new ArgumentException("The image must contain at least one complete ZCA block.");
 
-            double deltaThreshold = 0.004 + 0.001 * Math.Log(pixelsPerBlock) + 0.002 * estimatedNoiseLevel;
-            RatioThreshold = deltaThreshold;
+            return (BlockWidth, BlockHeight);
         }
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(AutomaticTargetBlockCount);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MinimumAutomaticBlockSize);
+
+        if (MaximumAutomaticBlockSize < MinimumAutomaticBlockSize)
+            throw new ArgumentOutOfRangeException(nameof(MaximumAutomaticBlockSize));
+
+        int maximumSize = Math.Min(MaximumAutomaticBlockSize, Math.Min(Image.Width, Image.Height));
+        if (maximumSize < MinimumAutomaticBlockSize)
+            throw new ArgumentException("The image is smaller than the minimum automatic ZCA block size.");
+
+        double pixelsPerBlock = (double)Image.Width * Image.Height / AutomaticTargetBlockCount;
+        int blockSize = (int)Math.Round(Math.Sqrt(pixelsPerBlock), MidpointRounding.AwayFromZero);
+
+        blockSize = Math.Clamp(blockSize, MinimumAutomaticBlockSize, maximumSize);
+        return (blockSize, blockSize);
     }
 
-    private async Task<double> EstimateNoise()
+    public void Validate()
     {
-        var imar = Image.ImgArray;
-        int height = Image.Height;
-        int width = Image.Width;
+        if (Channels.Count == 0)
+            throw new ArgumentException("At least one RGB channel must be selected.", nameof(Channels));
+        if (Channels.Any(channel => channel is not (ImgChannel.Red or ImgChannel.Green or ImgChannel.Blue)))
+            throw new ArgumentException("Only Red, Green and Blue channels are supported.", nameof(Channels));
+        if (Channels.Distinct().Count() != Channels.Count)
+            throw new ArgumentException("Selected channels must be distinct.", nameof(Channels));
+        if (!double.IsFinite(CompressionDifferenceThreshold) || CompressionDifferenceThreshold < 0)
+            throw new ArgumentOutOfRangeException(nameof(CompressionDifferenceThreshold));
+        if (!Enum.IsDefined(CompressingAlgorithm))
+            throw new ArgumentOutOfRangeException(nameof(CompressingAlgorithm));
 
-        // Horizontal
-        long horizDiffSum = 0;
-        long horizCount = 0;
-
-        void calcHorizontal()
-        {
-            Parallel.For(0, height, y =>
-            {
-                for (int x = 0; x < width - 1; x++)
-                {
-                    foreach (var channel in Channels)
-                    {
-                        int channelId = (int)channel;
-                        long difSum = Math.Abs(imar[y, x][channelId] - imar[y, x + 1][channelId]);
-                        lock (_lock)
-                        {
-                            horizDiffSum += difSum;
-                            horizCount++;
-                        }
-                    }
-                }
-            });
-        }
-
-        // Vertical
-        long vertDiffSum = 0;
-        long vertCount = 0;
-
-        void calcVertical()
-        {
-            Parallel.For(0, height - 1, y =>
-            {
-                for (int x = 0; x < width; x++)
-                {
-                    foreach (var channel in Channels)
-                    {
-                        int channelId = (int)channel;
-                        long difSum = Math.Abs(imar[y, x][channelId] - imar[y + 1, x][channelId]);
-                        lock (_lock)
-                        {
-                            vertDiffSum += difSum;
-                            vertCount++;
-                        }
-                    }
-                }
-            });
-        }
-
-        var calucaltionTasks = new List<Task>
-        {
-            Task.Run(calcHorizontal),
-            Task.Run(calcVertical)
-        };
-        await Task.WhenAll(calucaltionTasks);
-
-        double averageDiff = (double)(horizDiffSum + vertDiffSum) / (horizCount + vertCount);
-        return Math.Min(1.0, averageDiff / 64.0);  // Нормализация: 64 ~= умеренный шум
+        var blocks = ImgBlocks;
+        long pixelsPerBlock = (long)blocks.BlockWidth * blocks.BlockHeight;
+        int channelsPerSequence = CombineChannels ? Channels.Count : 1;
+        if (pixelsPerBlock > Array.MaxLength / channelsPerSequence)
+            throw new ArgumentException("The ZCA block is too large for a byte array.");
     }
-    private readonly object _lock = new object();
 }

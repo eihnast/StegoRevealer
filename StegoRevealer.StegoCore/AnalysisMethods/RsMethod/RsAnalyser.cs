@@ -1,34 +1,20 @@
 ﻿using System.Diagnostics;
-using System.Collections.Concurrent;
+using StegoRevealer.StegoCore.CommonLib;
 using StegoRevealer.StegoCore.CommonLib.Exceptions;
-using StegoRevealer.StegoCore.CommonLib.ScTypes;
 using StegoRevealer.StegoCore.ImageHandlerLib;
-using StegoRevealer.StegoCore.ImageHandlerLib.Blocks;
-using System.Threading.Tasks;
 
 namespace StegoRevealer.StegoCore.AnalysisMethods.RsMethod;
 
-/// <summary>
-/// Стегоанализатор по методу Regular-Singular
-/// </summary>
+/*
+ * Fridrich, J. Reliable detection of LSB steganography in color and grayscale images 
+ * / J. Fridrich, M. Goljan, R. Du // ACM International Multimedia Conference and Exhibition: 
+ * Материалы конференции, New York, 2001. – New York: ACM Press. – 2001. – С. 27-30.
+ * https://ws2.binghamton.edu/fridrich/Research/acmwrkshp_version.pdf
+ */
 public class RsAnalyser
 {
-    private const string MethodName = "RS (Regular-Singular)";
-
-    private static readonly object _lock = new object();
-
-    /// <summary>
-    /// Параметры метода
-    /// </summary>
+    /// <summary>Параметры метода</summary>
     public RsParameters Params { get; set; }
-
-    /// <summary>
-    /// Внутренний метод-прослойка для записи в лог
-    /// </summary>
-    private Action<string>? _writeToLog = null;
-
-    private bool _verboseLog = false;
-
 
     public RsAnalyser(ImageHandler image)
     {
@@ -40,300 +26,237 @@ public class RsAnalyser
         Params = parameters;
     }
 
-
-    /// <summary>
-    /// Запуск стегоанализа
-    /// </summary>
-    /// <param name="verboseLog">Вести подробный лог</param>
     public RsResult Analyse(bool verboseLog = false)
     {
-        _verboseLog = verboseLog;
         var timer = Stopwatch.StartNew();
-
         var result = new RsResult();
-        _writeToLog = result.LogInfo;
-        _writeToLog($"Started steganalysis by method '{MethodName}' for image '{Params.Image.ImgName}'");
 
         try
         {
-            AnalyseInner(result).Wait();
+            using var session = AnalysisSession.Enter(Params.Image);
+            result.LogInfo($"Started RS for '{Params.Image.ImgName}'");
+            AnalyseInner(result, verboseLog);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            result.LogError($"Fatal error while executing '{MethodName}': [{ex.GetType().Name}] {ex.Message}");
+            result.MessageRelativeVolume = double.NaN;
+            result.LogError($"RS: [{ex.GetType().Name}] {ex.Message}");
             result.MethodSuccessful = false;
         }
+        finally
+        {
+            timer.Stop();
+            result.ElapsedTime = timer.ElapsedMilliseconds;
+            result.LogInfo($"RS ended for {result.ElapsedTime} ms");
+        }
 
-        timer.Stop();
-        _writeToLog($"Steganalysis by method '{MethodName}' ended for {timer.ElapsedMilliseconds} ms");
-
-        result.ElapsedTime = timer.ElapsedMilliseconds;
         return result;
     }
 
-    public async Task AnalyseInner(RsResult result)
+    private void AnalyseInner(RsResult result, bool verboseLog)
     {
-        double pValuesSum = 0.0;  // Сумма P-значений по всем каналам (сумма относительных заполненностей, рассчитанных для каждого канала отдельно)
+        result.MessageRelativeVolume = double.NaN;
+        result.MessageRelativeVolumesByChannels.Clear();
 
-        var tasksByChannel = new Dictionary<ImgChannel, (Task<RsGroupsCalcResult> UnturnedTask, Task<RsGroupsCalcResult> InvertedTask)>();
-        foreach (var channel in Params.Channels)
+        var channels = Params.Channels.Select(c => (int)c).ToArray();
+        if (channels.Length == 0)
+            throw new ArgumentException("No channels selected.");
+
+        // По умолчанию всем результатам проставляем NaN - этот результат останется только при неразрешимой проблеме в вычислениях
+        foreach (int channel in channels)
+            result.MessageRelativeVolumesByChannels[(ImgChannel)channel] = double.NaN;
+
+        int groupLength = Convert.ToInt32((long)Params.BlockWidth * Params.BlockHeight);  // n: Размер неперсекающих групп пикселей
+        var mask = (int[])Params.FlippingMask.Clone();  // M: Маска флиппинга должна по размеру соответствовать размеру группы
+
+        if (mask.Length != groupLength || mask.Any(m => m is < -1 or > 1))
+            throw new ArgumentException("Invalid flipping mask.");
+
+        var image = Params.Image.GetScImage();
+
+        // Параллельно анализируем блоки
+        var parts = AnalysisParallel.ExecuteInParts(Params.ImgBlocks.BlocksNum, (start, end) =>
         {
-            var unturnedCalcTask = Task.Run(() => AnalyseInOneChannel(channel, invertedImage: false));
-            var invertedCalsTask = Task.Run(() => AnalyseInOneChannel(channel, invertedImage: true));
-            tasksByChannel.Add(channel, (unturnedCalcTask, invertedCalsTask));
-        }
+            var counters = Enumerable.Range(0, channels.Length * 2).Select(_ => new RsGroupsCalcResult()).ToArray();  // Метрики групп текущего блока
+            var pixels = channels.Select(_ => new int[groupLength]).ToArray();  // Для каждого канала массив цветовых байт пикселя
 
-        var tasks = tasksByChannel.SelectMany(t => new[] { t.Value.UnturnedTask, t.Value.InvertedTask });
-        await Task.WhenAll(tasks);
+            var flipped = new int[groupLength];  // После флиппинга группы по выбранной маске
+            var flippedInvMask = new int[groupLength];  // После флиппинга группы по инверсной маске
 
-        //foreach (var calcTasks in tasksByChannel.Values)
-        //{
-        //    calcTasks.UnturnedTask.Wait();
-        //    calcTasks.InvertedTask.Wait();
-        //}
-
-        foreach (var channel in Params.Channels)
-        {
-            var unturnedValues = tasksByChannel[channel].UnturnedTask.Result;
-            _writeToLog?.Invoke($"Calculations for {channel} channel in original image completed. Regulars = {unturnedValues.Regulars}, Singulars = {unturnedValues.Singulars}, " +
-                $"Regulars (inverted mask) = {unturnedValues.RegularsWithInvertedMask}, Singulars (inverted mask) = {unturnedValues.SingularsWithInvertedMask}");
-
-            var invertedValues = tasksByChannel[channel].InvertedTask.Result;
-            _writeToLog?.Invoke($"Calculations for {channel} channel in original image completed. Regulars = {invertedValues.Regulars}, Singulars = {invertedValues.Singulars}, " +
-                $"Regulars (inverted mask) = {invertedValues.RegularsWithInvertedMask}, Singulars (inverted mask) = {invertedValues.SingularsWithInvertedMask}");
-
-            var pValue = CalculatePValue(unturnedValues, invertedValues);
-            pValuesSum += pValue;
-
-            _writeToLog?.Invoke($"Relative message volume at channel '{channel}' (pValue): {pValue}");
-            result.MessageRelativeVolumesByChannels[channel] = pValue;
-        }
-
-        result.MessageRelativeVolume = pValuesSum / Params.Channels.Count;
-        _writeToLog?.Invoke($"Average relative message volume = {result.MessageRelativeVolume}");
-    }
-
-    /// <summary>
-    /// Метод выполнения одной итерации анализа для выбранного цветового канала
-    /// </summary>
-    /// <param name="channel">Цветовой канал</param>
-    /// <param name="invertedImage">Вести ли подсчёт в изображении с "инвертированными" НЗБ</param>
-    /// <returns>Количество каждой из групп</returns>
-    private RsGroupsCalcResult AnalyseInOneChannel(ImgChannel channel, bool invertedImage = false)
-    {
-        var result = new RsGroupsCalcResult();
-        var channelArray = invertedImage ? Params.Image.Inverted.ChannelsArray.GetChannelArray(channel) : Params.Image.ChannelsArray.GetChannelArray(channel);
-        if (channelArray is null)
-            throw new ArgumentException($"Error while getting OneChannelArray for channel '{channel}'");
-
-        //var groups = SplitIntoGroupsInChannelArray(channelArray);  // Дешевле хранить массивы по 4 byte-значения группы, чем координаты группы (минимум 4 int на группу)
-        //result.GroupsNumber = groups.Count;
-
-        int blockNumber = 0;
-
-        var traversalOptions = Params.GetTraversalOptions();
-        traversalOptions.Channels = [channel];
-        var iterator = BlocksTraverseHelper.GetForLinearAccessBlocksIndexes(Params.ImgBlocks, traversalOptions);
-
-        var flippingFuncs = GetFlippingFuncsByMask(Params.FlippingMask);
-        var flippingFuncsWithInvertedMask = GetFlippingFuncsByMask(RsHelper.InvertMask(Params.FlippingMask));
-
-        Parallel.ForEach(iterator,
-            () => new RsGroupsCalcResult(),
-            (block, state, localResult) =>
+            // Идём по блокам части
+            for (int index = start; index < end; index++)
             {
-                var pixels = GetLinearPixelsList(block, channelArray);
+                if (index % 1024 == 0)
+                    AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
 
-                var regularityResult = CalculateRegularityResults(pixels, flippingFuncs);
-                var groupType = RsHelper.DefineGroupType(regularityResult);
-                switch (groupType)
+                // Получили блок
+                var block = Params.ImgBlocks[index / Params.ImgBlocks.BlocksInRow, index % Params.ImgBlocks.BlocksInRow];
+                int offset = 0;
+
+                for (int y = block.Lt.Y; y <= block.Rd.Y; y++)
                 {
-                    case RsGroupType.Singular:
-                        localResult.Singulars++;
-                        break;
-                    case RsGroupType.Regular:
-                        localResult.Regulars++;
-                        break;
+                    var row = image.GetPixelRow(y);  // В строке блока
+                    for (int x = block.Lt.X; x <= block.Rd.X; x++, offset++)
+                    {
+                        var p = row[x];
+                        for (int ch = 0; ch < channels.Length; ch++)
+                            pixels[ch][offset] = p[channels[ch]];
+                    }
                 }
 
-                var regularityWithInvertedMaskResult = CalculateRegularityResults(pixels, flippingFuncsWithInvertedMask);
-                var groupTypeWithInvertedMask = RsHelper.DefineGroupType(regularityWithInvertedMaskResult);
-                switch (groupTypeWithInvertedMask)
+                for (int ch = 0; ch < channels.Length; ch++)
                 {
-                    case RsGroupType.Singular:
-                        localResult.SingularsWithInvertedMask++;
-                        break;
-                    case RsGroupType.Regular:
-                        localResult.RegularsWithInvertedMask++;
-                        break;
-                }
+                    Accumulate(pixels[ch], flipped, flippedInvMask, mask, counters[ch * 2]);  // Собираем метрики для обычного
 
-                Interlocked.Increment(ref blockNumber);
-                return localResult;
-            },
-            localResult =>
-            {
-                lock (_lock)
-                {
-                    result.Singulars += localResult.Singulars;
-                    result.Regulars += localResult.Regulars;
-                    result.SingularsWithInvertedMask += localResult.SingularsWithInvertedMask;
-                    result.RegularsWithInvertedMask += localResult.RegularsWithInvertedMask;
+                    PixelsTools.InvertLsb(pixels[ch].AsSpan());
+                    Accumulate(pixels[ch], flipped, flippedInvMask, mask, counters[ch * 2 + 1]);  // Метрики для версии с инвертированными НЗБ
                 }
             }
-        );
 
-        result.GroupsNumber = blockNumber + 1;
-        return result;
+            return counters;
+        }, minPartSize: 256);
+
+        var totals = Enumerable.Range(0, channels.Length * 2).Select(_ => new RsGroupsCalcResult()).ToArray();
+
+        // Суммируем результаты подсчёта групп
+        foreach (var part in parts)
+        {
+            for (int i = 0; i < totals.Length; i++)
+            {
+                totals[i].Regulars += part[i].Regulars;
+                totals[i].Singulars += part[i].Singulars;
+                totals[i].RegularsWithInvertedMask += part[i].RegularsWithInvertedMask;
+                totals[i].SingularsWithInvertedMask += part[i].SingularsWithInvertedMask;
+                totals[i].GroupsNumber += part[i].GroupsNumber;
+            }
+        }
+
+        // Для каждого цветового канала считаем отдельно
+        bool allChannelsSuccessful = true;
+        for (int ch = 0; ch < channels.Length; ch++)
+        {
+            var channel = (ImgChannel)channels[ch];
+
+            try
+            {
+                result.MessageRelativeVolumesByChannels[channel] = CalculatePValue(
+                    totals[ch * 2], 
+                    totals[ch * 2 + 1],
+                    message => result.LogInfo($"RS [{channel}]: {message}"), verboseLog);
+            }
+            catch (CalculationException ex)
+            {
+                allChannelsSuccessful = false;
+                result.LogError($"RS [{channel}]: {ex.Message}");
+            }
+        }
+
+        result.MethodSuccessful = allChannelsSuccessful;
+        result.MessageRelativeVolume = allChannelsSuccessful
+            ? result.MessageRelativeVolumesByChannels.Values.Average()
+            : double.NaN;
     }
 
-    /// <summary>
-    /// Метод расчёта оценки заполненности контейнера на основе расчётов по RS-диаграмме
-    /// </summary>
-    /// <param name="unturnedValues">Значения в "обычном" изображении</param>
-    /// <param name="invertedValues">Значения в изображении с "инвертированными" НЗБ</param>
-    /// <returns></returns>
-    private double CalculatePValue(RsGroupsCalcResult unturnedValues, RsGroupsCalcResult invertedValues)
+    private void Accumulate(int[] pixels, int[] flipped, int[] flippedInvMask, int[] mask, RsGroupsCalcResult count)
     {
-        if (unturnedValues.GroupsNumber != invertedValues.GroupsNumber)
-            throw new CalculationException("Error while RS groups calculating: unturnedValues and invertedValues is not equals");
+        int regularityBefore = Params.RegularityFunction(pixels);  // Значение регулярности до флиппинга
 
-        double Rm = (double)unturnedValues.Regulars / unturnedValues.GroupsNumber;
-        double Sm = (double)unturnedValues.Singulars / unturnedValues.GroupsNumber;
-        double Rmi = (double)unturnedValues.RegularsWithInvertedMask / unturnedValues.GroupsNumber;
-        double Smi = (double)unturnedValues.SingularsWithInvertedMask / unturnedValues.GroupsNumber;
-        double invRm = (double)invertedValues.Regulars / invertedValues.GroupsNumber;
-        double invSm = (double)invertedValues.Singulars / invertedValues.GroupsNumber;
-        double invRmi = (double)invertedValues.RegularsWithInvertedMask / invertedValues.GroupsNumber;
-        double invSmi = (double)invertedValues.SingularsWithInvertedMask / invertedValues.GroupsNumber;
+        // Применение флиппинга (по прямой и инверсной маске)
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            int v = pixels[i];
+            int m = mask[i];
 
-        _writeToLog?.Invoke($"RS-diagram points values: Rm = {Rm:0.###}; Sm = {Sm:0.###}; Rmi = {Rmi:0.###}; Smi = {Smi:0.###}; " +
-            $"invRm = {invRm:0.###}; invSm = {invSm:0.###}; invRmi = {invRmi:0.###}; invSmi = {invSmi:0.###}");
+            flipped[i] = (m == 0 ? Params.FlipNone : m == 1 ? Params.FlipDirect : Params.FlipBack)(v);
+            flippedInvMask[i] = (m == 0 ? Params.FlipNone : m == -1 ? Params.FlipDirect : Params.FlipBack)(v);  // В инверсной маске 1 заменяется на -1
+        }
 
-        // Mathematical code
-        double d0 = Rm - Sm;
-        double d0i = Rmi - Smi;
-        double d1 = invRm - invSm;
-        double d1i = invRmi - invSmi;
+        int regularityAfter = Params.RegularityFunction(flipped);  // Значение регулярности после флиппинга (прямого)
+        int regularityAfterInvMask = Params.RegularityFunction(flippedInvMask);  // Значение регулярности после флиппинга (с инверсной маской)
 
-        double a = (d1 + d0) * 2;
+        // Регулярность после флиппинга больше - группа обычная. Меньше - необычная. Равно - непригодная.
+
+        if (regularityAfter > regularityBefore)
+            count.Regulars++;
+        else if (regularityAfter < regularityBefore)
+            count.Singulars++;
+
+        if (regularityAfterInvMask > regularityBefore)
+            count.RegularsWithInvertedMask++;
+        else if (regularityAfterInvMask < regularityBefore)
+            count.SingularsWithInvertedMask++;
+
+        count.GroupsNumber++;
+    }
+
+    // Решение RS-диаграммы
+    internal static double CalculatePValue(RsGroupsCalcResult original, RsGroupsCalcResult inverted, Action<string>? writeToLog = null, bool verboseLog = false)
+    {
+        if (original.GroupsNumber <= 0 || inverted.GroupsNumber <= 0)
+            throw new CalculationException("No complete pixel groups are available for RS estimation.");
+        if (original.GroupsNumber != inverted.GroupsNumber)
+            throw new CalculationException("Original and inverted RS group counts differ.");
+
+        double d0 = original.Regulars - original.Singulars;
+        double d0i = original.RegularsWithInvertedMask - original.SingularsWithInvertedMask;
+        double d1 = inverted.Regulars - inverted.Singulars;
+        double d1i = inverted.RegularsWithInvertedMask - inverted.SingularsWithInvertedMask;
+
+        double a = 2 * (d1 + d0);
         double b = d0i - d1i - d1 - 3 * d0;
         double c = d0 - d0i;
+        double discriminant = b * b - 4 * a * c;
 
-        double D = Math.Pow(b, 2) - 4 * a * c;
+        if (a == 0 && b == 0)
+            throw new CalculationException(c == 0
+                ? "RS equation is indeterminate: all coefficients are zero."
+                : "RS equation has no solution: only a nonzero constant remains.");
 
-        _writeToLog?.Invoke($"Intermediate values: d0 = {d0:0.###}; d0i = {d0i:0.###}; d1 = {d1:0.###}; d1i = {d1i:0.###}; " +
-            $"a = {a:0.###}; b = {b:0.###}; c = {c:0.###}. Discriminant D = {D:0.####}");
-
-        double x1 = 0, x2 = 0, minX = 0;
-        if (D.Equals(0.0))
-            x1 = x2 = minX = -(b / 2 * a);
-        if (D > 0.0)
+        // При отрицательном дискриминанте считаем за 100%
+        if (a != 0 && discriminant < 0)
         {
-            x1 = (-b + Math.Sqrt(D)) / (2 * a);
-            x2 = (-b - Math.Sqrt(D)) / (2 * a);
-            if (Math.Abs(x1) < Math.Abs(x2))
-                minX = x1;
-            else
-                minX = x2;
+            writeToLog?.Invoke($"Negative discriminant ({discriminant}); relative message volume is estimated as 1.");
+            return 1;
         }
 
-        _writeToLog?.Invoke($"Roots: x1 = {x1:0.###}; x2 = {x2:0.###}. Minimum root value = {minX:0.###}");
+        double root = SmallestRoot(a, b, c);
 
-        double p = minX / (minX - 0.5);
-        return Math.Max(p, 0.0);
+        if (verboseLog)
+            writeToLog?.Invoke($"Groups={original.GroupsNumber}; d0={d0}; d0i={d0i}; d1={d1}; d1i={d1i}; root={root}");
+        if (!double.IsFinite(root))
+            throw new CalculationException("RS equation does not define a finite root.");
+        if (root == .5)
+            throw new CalculationException("RS message volume is undefined at root 0.5.");
+
+        double volume = root / (root - .5);
+
+        if (!double.IsFinite(volume))
+            throw new CalculationException("RS message volume is not finite.");
+        return Math.Clamp(volume, 0, 1);
     }
 
-
-    /// <summary>
-    /// Метод формирования массива групп (разбиения изображения на группы)
-    /// </summary>
-    /// <param name="channelArray">Ссылка на массив пикселей изображения в одном канале</param>
-    [Obsolete("Вместо старого разбиения на группы необходимо использовать общий механизм итерации по блокам")]
-    private List<int[]> SplitIntoGroupsInChannelArray(ImageOneChannelArray channelArray)
+    internal static double SmallestRoot(double a, double b, double c)
     {
-        var groups = new ConcurrentBag<int[]>();
-        Parallel.For(0, channelArray.Height, y =>
-        {
-            for (int xGroup = 0; xGroup < channelArray.Width / Params.PixelsGroupLength; xGroup++)
-            {
-                var group = new int[Params.PixelsGroupLength];
-                for (int i = 0; i < Params.PixelsGroupLength; i++)
-                {
-                    int x = xGroup * Params.PixelsGroupLength + i;
-                    if (x >= channelArray.Width)
-                        throw new CalculationException("Index out of bounds in channelArray.");
-                    group[i] = channelArray[y, x];
-                }
-                groups.Add(group);
-            }
+        if (!double.IsFinite(a) || !double.IsFinite(b) || !double.IsFinite(c))
+            return double.NaN;
+        if (a == 0)
+            return b == 0 ? double.NaN : -c / b;
 
-            // "Лишние" пиксели, которые не попадают в последовательную выборку групп, в оригинале учитывались
-            // и собирались в дополнительные "остаточные" группы здесь (в единый массив excess, откуда по 
-            // достижению длины PixelsGroupLength сразу же выгружались в основной).
-        });
+        double d = b * b - 4 * a * c;
 
-        return groups.ToList();
+        if (!double.IsFinite(d) || d < 0)
+            return double.NaN;
+        if (d == 0)
+            return -b / (2 * a);
+
+        double q = -.5 * (b + Math.CopySign(Math.Sqrt(d), b));
+        double first = q / a;
+        double second = c / q;
+
+        return Math.Abs(first) < Math.Abs(second) ? first : second;
     }
-
-    private IEnumerable<int> GetLinearPixelsList(Sc2DPoint blockCoords, ImageOneChannelArray channelArray)
-    {
-        var blockPixelsIndexes = Params.ImgBlocks[blockCoords.Y, blockCoords.X];
-        var pixels = new List<int>();
-
-        for (int y = blockPixelsIndexes.Lt.Y; y <= blockPixelsIndexes.Rd.Y; y++)
-        {
-            for (int x = blockPixelsIndexes.Lt.X; x <= blockPixelsIndexes.Rd.X; x++)
-            {
-                var pixel = channelArray[y, x];
-                pixels.Add(pixel);
-            }
-        }
-
-        return pixels;
-    }
-
-    /// <summary>
-    /// Метод формирования списка функций флиппинга для применения их по маске к группе пикселей
-    /// </summary>
-    /// <param name="mask">Маска</param>
-    /// <returns>Список функций, которые должны быть применены к значениям группы</returns>
-    private Func<int, int>[] GetFlippingFuncsByMask(int[] mask)
-    {
-        var funcs = new List<Func<int, int>>();
-        foreach (int maskValue in mask)
-        {
-            switch (maskValue)
-            {
-                case 1:
-                    funcs.Add(Params.FlipDirect);
-                    break;
-                case 0:
-                    funcs.Add(Params.FlipNone);
-                    break;
-                case -1:
-                    funcs.Add(Params.FlipBack);
-                    break;
-                default:
-                    throw new ArgumentException("Mask value must be -1, 0 or 1");
-            }
-        }
-
-        return funcs.ToArray();
-    }
-
-    /// <summary>
-    /// Расчёт значений регулярности для группы
-    /// </summary>
-    /// <param name="group">Группа</param>
-    /// <param name="flippingFuncs">Массив функций для применения к значениям группы по маске</param>
-    /// <returns>Значения регулярности до и после флиппинга</returns>
-    private (int beforeFlippingResult, int afterFlippingResult) CalculateRegularityResults(IEnumerable<int> group, Func<int, int>[] flippingFuncs)
-    {
-        var flippedGroup = RsHelper.ApplyFlipping(group, flippingFuncs);  // Расчёт "перевёрнутой" группы
-        int beforeFlippingResult = Params.RegularityFunction(group);
-        int afterFlippingResult = Params.RegularityFunction(flippedGroup);
-        return (beforeFlippingResult, afterFlippingResult);
-    }
-
 }

@@ -1,5 +1,6 @@
 ﻿using StegoRevealer.Common.ConsoleInterface.Processors;
 using System.CommandLine;
+using System.CommandLine.Parsing;
 
 namespace StegoRevealer.Common.ConsoleInterface;
 
@@ -12,7 +13,7 @@ public static class CommandLineParser
         var saCommand = new Command("sa", "Стегоанализ");
         rootCommand.Subcommands.Add(saCommand);
 
-        var filenamesArgument = new Argument<string[]>(name: "filenames") { Description = "Пути к анализируемым изображениям", DefaultValueFactory = res => [], Arity = ArgumentArity.OneOrMore };
+        var filenamesArgument = new Argument<string[]>(name: "filenames") { Description = "Пути к анализируемым изображениям", Arity = ArgumentArity.OneOrMore };
         saCommand.Arguments.Add(filenamesArgument);
 
         var chiMethodOption = new Option<bool>(name: "--chi") { Description = "Выполнить стегоанализ методом оценки по критерию Хи-квадрат", DefaultValueFactory = res => false, Arity = ArgumentArity.Zero };
@@ -24,56 +25,91 @@ public static class CommandLineParser
         var kzhaMethodOption = new Option<bool>(name: "--kzha") { Description = "Выполнить стегоанализ реверсивным методом анализа скрытия по Коха-Жао", DefaultValueFactory = res => false, Arity = ArgumentArity.Zero };
         kzhaMethodOption.Aliases.Add("-k");
         saCommand.Options.Add(kzhaMethodOption);
-        var allMethodsOption = new Option<bool>(name: "--all") { Description = "Выполнить стегоанализ всеми доступными методами", DefaultValueFactory = res => false, Arity = ArgumentArity.Zero, Required = false };
+        var allMethodsOption = new Option<bool>(name: "--all") { Description = "Выполнить Хи-квадрат, RS, анализ Коха-Жао, расчёт статистик и комплексную оценку (также по умолчанию)", Arity = ArgumentArity.Zero };
         saCommand.Options.Add(allMethodsOption);
 
-        saCommand.SetAction(async parseResult => await ExecuteSaCommandAsync(
-            parseResult.GetValue(filenamesArgument) ?? [],
-            parseResult.GetValue(chiMethodOption),
-            parseResult.GetValue(rsMethodOption),
-            parseResult.GetValue(kzhaMethodOption),
-            parseResult.GetValue(allMethodsOption)));
+        saCommand.SetAction((parseResult, cancellationToken) =>
+        {
+            // Параметры выбора метода являются флагами. Без проверки библиотека
+            // разбирает, например, --rs=false как включённый --rs и отдельный путь false.
+            foreach (string argument in args)
+            {
+                if (argument == "--")
+                    break;
+                if (!argument.StartsWith('-'))
+                    continue;
+                int separator = argument.AsSpan().IndexOfAny('=', ':');
+                if (separator > 0)
+                {
+                    Console.Error.WriteLine($"Флаг '{argument[..separator]}' указывается без значения.");
+                    return Task.FromResult(1);
+                }
+            }
+
+            // Вариативный список путей иначе принимает опечатку в опции за имя файла.
+            // После -- имена с дефисом считаются путями.
+            foreach (var token in parseResult.Tokens)
+            {
+                if (token.Type == TokenType.DoubleDash)
+                    break;
+                if (token.Type == TokenType.Argument && token.Value.Length > 1 && token.Value[0] == '-')
+                {
+                    Console.Error.WriteLine($"Неизвестная опция '{token.Value}'. Допустимые опции: sa --help.");
+                    return Task.FromResult(1);
+                }
+            }
+
+            return ExecuteSaCommandAsync(parseResult.GetRequiredValue(filenamesArgument), parseResult.GetValue(chiMethodOption),
+                parseResult.GetValue(rsMethodOption), parseResult.GetValue(kzhaMethodOption), parseResult.GetValue(allMethodsOption),
+                cancellationToken);
+        });
 
         try
         {
             var parseResult = rootCommand.Parse(args);
-            await parseResult.InvokeAsync();
+            return await parseResult.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false });
+        }
+        catch (OperationCanceledException)
+        {
+            Console.Error.WriteLine("Стегоанализ отменён.");
+            return 130;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine("При выполнении команды возникла ошибка: " + ex.ToString());
+            Console.Error.WriteLine("При выполнении команды возникла ошибка: " + ex.Message);
+            CommonLogger.LogError(ex.ToString());
             return 1;
         }
 
-        return 0;
     }
 
-    private static async Task ExecuteSaCommandAsync(string[] filenames, bool chiMethodOptionValue, bool rsMethodOptionValue, bool kzhaMethodOptionValue, bool allMethodsOptionValue)
+    private static async Task<int> ExecuteSaCommandAsync(string[] filenames, bool chiMethodOptionValue, bool rsMethodOptionValue,
+        bool kzhaMethodOptionValue, bool allMethodsOptionValue, CancellationToken cancellationToken)
     {
         if (!chiMethodOptionValue && !rsMethodOptionValue && !kzhaMethodOptionValue && !allMethodsOptionValue)
             allMethodsOptionValue = true;
 
         CommonLogger.LogInfo("Starting steganalysis");
-
-        try
+        int exitCode = 0;
+        foreach (string filename in filenames)
         {
-            var tasks = filenames.Select(f => new SteganalysisProcessor(f, chiMethodOptionValue, rsMethodOptionValue, kzhaMethodOptionValue, allMethodsOptionValue).ExecuteAsync());
-            await Task.WhenAll(tasks);
-            ClearTemp();
-        }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine("Ошибка выполнения команды:" + ex);
-            CommonLogger.LogError("Error:" + ex);
-            throw; // пусть верх вернёт ненулевой код
+            cancellationToken.ThrowIfCancellationRequested();
+            var processor = new SteganalysisProcessor(filename, chiMethodOptionValue, rsMethodOptionValue,
+                kzhaMethodOptionValue, allMethodsOptionValue);
+            try
+            {
+                if (!await processor.ExecuteAsync(cancellationToken))
+                    exitCode = 1;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Console.Error.WriteLine($"Не удалось проанализировать '{filename}'. {ex.Message}");
+                CommonLogger.LogError(ex.ToString());
+                exitCode = 1;
+            }
         }
 
         CommonLogger.LogInfo("Ending steganalysis");
-    }
-
-    private static void ClearTemp()
-    {
-        TempManager.Instance.DeleteImageHandlers();
-        TempManager.Instance.DeleteTempImages();
+        return exitCode;
     }
 }

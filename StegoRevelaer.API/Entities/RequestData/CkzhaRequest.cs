@@ -1,19 +1,21 @@
-﻿using StegoRevealer.StegoCore.AnalysisMethods.KochZhaoAnalysis;
+﻿using System.Text.Json.Serialization;
+using StegoRevealer.StegoCore.AnalysisMethods.KochZhaoAnalysis;
 using StegoRevealer.StegoCore.CommonLib;
 using StegoRevealer.StegoCore.CommonLib.ScTypes;
 using StegoRevealer.StegoCore.ImageHandlerLib;
-using StegoRevealer.StegoCore.StegoMethods.KochZhao;
 
 namespace StegoRevelaer.API.Entities.RequestData;
 
 public class CkzhaRequest : BaseAnalysisRequest
 {
+    public KzhaSearchMethod SearchMethod { get; set; } = KzhaSearchMethod.Hybrid;
     public double Threshold { get; set; } = 20;
     public double CutCoefficient { get; set; } = 0.35;
     public TraverseType TraverseType { get; set; } = TraverseType.Horizontal;
-    public ImgChannel[] Channels { get; set; }
-        = new ImgChannel[] { ImgChannel.Blue };
-    public (int, int)[] AnalysisCoeffs { get; set; } = 
+    public ImgChannel[] Channels { get; set; } = new ImgChannel[] { ImgChannel.Blue };
+
+    [JsonConverter(typeof(CkzhaCoefficientsJsonConverter))]
+    public (int, int)[] AnalysisCoeffs { get; set; } =
     [
         (2, 3),
         (2, 4),
@@ -26,6 +28,7 @@ public class CkzhaRequest : BaseAnalysisRequest
     {
         var parameters = new KzhaParameters(imgHandler)
         {
+            SearchMethod = SearchMethod,
             TraverseType = TraverseType,
             Threshold = Threshold,
             CutCoefficient = CutCoefficient,

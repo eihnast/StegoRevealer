@@ -1,4 +1,3 @@
-﻿using StegoRevealer.Common.ConsoleInterface.Tools;
 using StegoRevealer.StegoCore.AnalysisMethods.ChiSquareAnalysis;
 using StegoRevealer.StegoCore.AnalysisMethods.ComplexAnalysis;
 using StegoRevealer.StegoCore.AnalysisMethods.KochZhaoAnalysis;
@@ -13,115 +12,60 @@ namespace StegoRevealer.Common.ConsoleInterface.Processors;
 
 public class SteganalysisProcessor
 {
-    private ImageHandler? _currentImage;
-    private readonly LoggerHandler _logger;
-
-    private readonly string? _fileName;
-    private readonly bool _useChiSqr;
-    private readonly bool _userRs;
+    private readonly string _filename;
+    private readonly bool _useChiSquare;
+    private readonly bool _useRs;
     private readonly bool _useKzha;
     private readonly bool _useAllMethods;
 
-    public SteganalysisProcessor(string? filename, bool chiMethodOptionValue, bool rsMethodOptionValue, bool kzhaMethodOptionValue, bool allMethodsOptionValue)
+    public SteganalysisProcessor(string filename, bool useChiSquare, bool useRs, bool useKzha, bool useAllMethods)
     {
-        _fileName = filename;
-        _useChiSqr = chiMethodOptionValue;
-        _userRs = rsMethodOptionValue;
-        _useKzha = kzhaMethodOptionValue;
-        _useAllMethods = allMethodsOptionValue;
-
-        _logger = new LoggerHandler();
+        _filename = filename;
+        _useChiSquare = useChiSquare;
+        _useRs = useRs;
+        _useKzha = useKzha;
+        _useAllMethods = useAllMethods;
     }
 
-    public async Task ExecuteAsync()
+    public async Task<bool> ExecuteAsync(CancellationToken cancellationToken = default)
     {
-        var imageLoaded = UpdateCurrentImage(_fileName);
-        if (!imageLoaded)
-            return;
+        cancellationToken.ThrowIfCancellationRequested();
+        string path = Path.GetFullPath(_filename);
+        CommonLogger.LogInfo($"Starting steganalysis for file '{path}'");
 
-        CommonLogger.LogInfo($"Starting steganalysis for file '{_fileName}'");
-        var jointAnalysisParams = new JointAnalysisMethodsParameters();
-
-        if (_currentImage is null)
-            return;
-
-        // Создание задач
-        if (_useChiSqr || _useAllMethods)  // Хи-квадрат
-            jointAnalysisParams.ChiSquareParameters = new ChiSquareParameters(_currentImage);
-        if (_userRs || _useAllMethods)  // RS
-            jointAnalysisParams.RsParameters = new RsParameters(_currentImage);
-        if (_useKzha || _useAllMethods)  // KZHA
-            jointAnalysisParams.KzhaParameters = new KzhaParameters(_currentImage);
-        jointAnalysisParams.StatmParameters = new StatmParameters(_currentImage);
-        jointAnalysisParams.ComplexSaMethodParameters = new ComplexSaMethodParameters(_currentImage);
-
-        CommonLogger.LogInfo("Starting steganalysis operations");
-
-        var result = await JointAnalysisStarter.Start(jointAnalysisParams);
-
-        CommonLogger.LogInfo("Steganalysis operations completed");
-
-        if (result is null)
+        // ScImage считывает изображение в память и закрывает исходный поток при загрузке.
+        using var image = new ImageHandler(path);
+        var parameters = new JointAnalysisMethodsParameters();
+        if (_useChiSquare || _useAllMethods)
+            parameters.ChiSquareParameters = new ChiSquareParameters(image);
+        if (_useRs || _useAllMethods)
+            parameters.RsParameters = new RsParameters(image);
+        if (_useKzha || _useAllMethods)
+            parameters.KzhaParameters = new KzhaParameters(image);
+        if (_useAllMethods)
         {
-            CommonLogger.LogWarning("Steganalysis result is null");
-            return;
+            parameters.StatmParameters = new StatmParameters(image);
+            parameters.ComplexSaMethodParameters = new ComplexSaMethodParameters(image);
         }
 
-        // Приведение к известным типам результатов
-        var chiRes = result.ChiSquareResult;
-        var rsRes = result.RsResult;
-        var kzhaRes = result.KzhaResult;
-        var statmRes = result.StatmResult;
-        
-        // Запись в лог результатов
-        CommonLogger.LogInfo("Received steganalysis results are:\n" + Constants.LogSeparator
-            + "\nChiSquare = " + Common.Tools.GetFormattedJson(chiRes)
-            + "\nLogs of ChiSquare method = \n" + chiRes?.ToString(indent: 1)
-            + "\n\nRegular-Singular = " + Common.Tools.GetFormattedJson(rsRes)
-            + "\nLogs of Regular-Singular method = \n" + rsRes?.ToString(indent: 1)
-            + "\n\nKoch-Zhao Analysis = " + Common.Tools.GetFormattedJson(kzhaRes)
-            + "\nLogs of Koch-Zhao Analysis method = \n" + kzhaRes?.ToString(indent: 1)
-            + "\n\nStatistical metrics = " + Common.Tools.GetFormattedJson(statmRes)
-            + "\nLogs statistical metrics calculation = \n" + statmRes?.ToString(indent: 1)
-            + $"\n\nElapsed time = {result.ElapsedTime}\n" + Constants.LogSeparator);
+        var result = await JointAnalysisStarter.Start(parameters, cancellationToken);
+        PrintResults(result, Path.GetFileNameWithoutExtension(path));
 
-        PrintResults(result, Path.GetFileNameWithoutExtension(_fileName ?? string.Empty));
-        CommonLogger.LogInfo($"Ended steganalysis for file '{_fileName}'");
+        // Отсутствие оценки CSA, например у одноцветного изображения, допустимо.
+        // Даже если комплексный вывод недоступен, значения отдельных методов выводим.
+        bool completed = result.ChiSquareResult?.MethodSuccessful != false &&
+            result.RsResult?.MethodSuccessful != false &&
+            result.KzhaResult?.MethodSuccessful != false &&
+            result.StatmResult?.MethodSuccessful != false &&
+            result.ComplexSaMethodResults is null or { MethodSuccessful: true } or { InsufficientData: true };
+        var errors = result.CollectErrors();
+        if (errors.Count > 0)
+            CommonLogger.LogWarning($"Steganalysis messages for '{path}': {string.Join(Environment.NewLine, errors)}");
 
-        _logger.Flush();
-        CloseImageHandler();
-    }
-
-    private bool UpdateCurrentImage(string? newFilename)
-    {
-        if (_currentImage is not null)
-            TempManager.Instance.ForgetHandler(_currentImage);
-        _currentImage?.CloseHandler();
-        _currentImage = null;
-
-        if (string.IsNullOrEmpty(newFilename))
-            return false;
-
-        var fullPath = Path.GetFullPath(newFilename);
-        CommonLogger.LogInfo($"Loading image '{newFilename}' with full path '{fullPath}'");
-
-        try
-        {
-            _currentImage = LoadImage(fullPath);
-        }
-        catch
-        {
-            return false;
-        }
-
-        if (_currentImage is null)
-        {
-            CommonLogger.LogError($"Unsuccess while loading image '{fullPath}'");
-            Console.Error.WriteLine($"Не удалось загрузить файл изображения '{fullPath}'");
-            return false;
-        }
-
-        return true;
+        if (!completed)
+            Console.Error.WriteLine($"Один из методов стегоанализа завершился с ошибкой для файла '{path}'.");
+        CommonLogger.LogInfo($"Ended steganalysis for file '{path}'");
+        return completed;
     }
 
     private static void PrintResults(JointAnalysisResult result, string imgName)
@@ -136,15 +80,31 @@ public class SteganalysisProcessor
         var outputStr = new StringBuilder();
         outputStr.AppendLine($"Результаты стегоанализа изображения '{imgName}'");
 
-        outputStr.AppendLine(Constants.ResultsNames.HidingDecisionDetection + " " +
-            (result.ComplexSaMethodResults is null
-            ? Constants.ResultsDefaults.IsHidingDecisionCannotBeCalculated
-            : (result.ComplexSaMethodResults.IsHidingDetected ? Constants.ResultsDefaults.Detected.ToUpper() : Constants.ResultsDefaults.NotDetected.ToUpper())));
+        if (result.ComplexSaMethodResults is { } complex)
+        {
+            string decision = Constants.ResultsDefaults.IsHidingDecisionCannotBeCalculated;
+            if (complex.MethodSuccessful)
+                decision = (complex.IsHidingDetected ? Constants.ResultsDefaults.Detected : Constants.ResultsDefaults.NotDetected).ToUpperInvariant();
+            outputStr.AppendLine(Constants.ResultsNames.HidingDecisionDetection + " " + decision);
+        }
 
-        outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.ChiSqrValue) + Common.Tools.GetValueAsPercents(chiRes?.MessageRelativeVolume ?? 0.0));
-        outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.RsValue) + Common.Tools.GetValueAsPercents(rsRes?.MessageRelativeVolume ?? 0.0));
-        outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaDetection) +
-            (!kzhaRes?.SuspiciousIntervalIsFound ?? false ? Constants.ResultsDefaults.No : Constants.ResultsDefaults.Yes));
+        if (chiRes is not null)
+        {
+            string chiVolume = Constants.ResultsDefaults.NoData;
+            if (chiRes.VolumeEstimate is double volume)
+                chiVolume = Common.Tools.GetValueAsPercents(volume);
+            outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.ChiSqrValue) + chiVolume);
+        }
+        if (rsRes is not null)
+        {
+            string rsVolume = double.IsFinite(rsRes.MessageRelativeVolume)
+                ? Common.Tools.GetValueAsPercents(rsRes.MessageRelativeVolume)
+                : Constants.ResultsDefaults.NoData;
+            outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.RsValue) + rsVolume);
+        }
+        if (kzhaRes is not null)
+            outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaDetection) + (kzhaRes.SuspiciousIntervalIsFound ? Constants.ResultsDefaults.Yes : Constants.ResultsDefaults.No));
+
         if (kzhaRes is not null && kzhaRes.SuspiciousIntervalIsFound)
         {
             outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.KzhaBitsNum) + kzhaRes.MessageBitsVolume);
@@ -155,8 +115,8 @@ public class SteganalysisProcessor
 
             if (kzhaHasRealData)
             {
-                outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.KzhaIndexes) + kzhaRes.Coefficients.ToString());
-                outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.KzhaCoeffs) +
+                outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.KzhaCoeffs) + kzhaRes.Coefficients.ToString());
+                outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.KzhaIndexes) +
                     $"[{kzhaRes.SuspiciousInterval?.leftInd}, {kzhaRes.SuspiciousInterval?.rightInd}]");
             }
 
@@ -167,59 +127,19 @@ public class SteganalysisProcessor
             }
         }
 
-        outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmLabel, false));
-        outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.StatmNoise) + Common.Tools.GetLongFormattedDouble(statmRes?.NoiseValue));
-        outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.StatmSharpness) + Common.Tools.GetLongFormattedDouble(statmRes?.SharpnessValue));
-        outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.StatmBlur) + Common.Tools.GetLongFormattedDouble(statmRes?.BlurValue));
-        outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.StatmContrast) + Common.Tools.GetLongFormattedDouble(statmRes?.ContrastValue));
-        outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.StatmShennon) + Common.Tools.GetLongFormattedDouble(statmRes?.EntropyValues.Shennon));
-        outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.StatmRenyi) + Common.Tools.GetLongFormattedDouble(statmRes?.EntropyValues.Renyi));
+        if (statmRes?.MethodSuccessful == true)
+        {
+            outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmLabel, false));
+            outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.StatmNoise) + Common.Tools.GetLongFormattedDouble(statmRes?.NoiseValue));
+            outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.StatmSharpness) + Common.Tools.GetLongFormattedDouble(statmRes?.SharpnessValue));
+            outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.StatmBlur) + Common.Tools.GetLongFormattedDouble(statmRes?.BlurValue));
+            outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.StatmContrast) + Common.Tools.GetLongFormattedDouble(statmRes?.ContrastValue));
+            outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.StatmShennon) + Common.Tools.GetLongFormattedDouble(statmRes?.EntropyValues.Shennon));
+            outputStr.AppendLine("\t" + Common.Tools.AddColon(Constants.ResultsNames.StatmRenyi) + Common.Tools.GetLongFormattedDouble(statmRes?.EntropyValues.Renyi));
+        }
 
         outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.ElapsedTime) + Common.Tools.GetElapsedTime(result.ElapsedTime));
 
         Console.Out.Write(outputStr.ToString());
     }
-
-    /// <summary>Создаёт обработчик изображения</summary>
-    private ImageHandler? CreateImageHandler(string path)
-    {
-        try
-        {
-            var imageHandler = new ImageHandler(path);
-            TempManager.Instance.RememberHandler(imageHandler);
-            CommonLogger.LogInfo($"Loaded new image for steganalysis: {imageHandler.ImgPath}");
-
-            return imageHandler;
-        }
-        catch (Exception ex)
-        {
-            CommonLogger.LogError($"Error while loading image '{path}':\n" + ex.Message);
-            Console.Error.WriteLine($"Возникла ошибка при загрузке файла изображения '{path}'\n" + ex.Message);
-        }
-
-        return null;
-    }
-
-    /// <summary>Осуществляет загрузку изображения</summary>
-    private ImageHandler? LoadImage(string path)
-    {
-        // Загрузка
-        var tempPath = Common.Tools.CopyFileToTemp(path);
-
-        if (!string.IsNullOrEmpty(tempPath))
-        {
-            TempManager.Instance.RememberTempImage(path, tempPath);
-            return CreateImageHandler(tempPath);
-        }
-
-        return null;
-    }
-
-    private void CloseImageHandler()
-    {
-        _currentImage?.CloseHandler();
-        if (_currentImage is not null)
-            TempManager.Instance.ForgetHandler(_currentImage);
-    }
 }
-
