@@ -1,0 +1,14 @@
+<Project>
+	<Target Name="ExcludeExtraPublishFiles" AfterTargets="ComputeResolvedFilesToPublishList"
+			Condition="'$(PublishProfileImported)' == 'true' And ('$(PublishProfileName)' == 'win64' Or '$(PublishProfileName)' == 'lin64')">
+		<ItemGroup>
+			<!-- Символы нативных библиотек и настройки Mono из Accord -->
+			<ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+								   Condition="'%(Extension)' == '.pdb' Or '%(Extension)' == '.dbg' Or '%(RelativePath)' == 'Accord.dll.config'" />
+
+			<!-- Параметры сервера хранятся отдельно в StegoRevealerApiSettings.json -->
+			<ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+								   Condition="'$(PublishSingleFile)' == 'true' And ('%(RelativePath)' == 'appsettings.json' Or '%(RelativePath)' == 'appsettings.Development.json')" />
+		</ItemGroup>
+	</Target>
+</Project>
