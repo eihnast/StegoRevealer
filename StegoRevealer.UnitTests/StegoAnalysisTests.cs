@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using StegoRevealer.StegoCore.AnalysisMethods.ChiSquareAnalysis;
+using StegoRevealer.StegoCore.AnalysisMethods.ComplexAnalysis;
 using StegoRevealer.StegoCore.AnalysisMethods.KochZhaoAnalysis;
 using StegoRevealer.StegoCore.AnalysisMethods.RsMethod;
 using StegoRevealer.StegoCore.AnalysisMethods.SamplePairAnalysis;
@@ -14,6 +15,22 @@ namespace StegoRevealer.StegoCore.ModuleTests;
 public class StegoAnalysisTests
 {
     private const double VolumeTolerance = 0.00000001;
+
+    [TestMethod]
+    public void ComplexAnalysisDecisionTest()
+    {
+        string path = Path.Combine(Helper.GetAssemblyDir(), "TestData", "SA_img2.png");
+        using var image = new ImageHandler(path);
+        var analyser = new ComplexSaMethodAnalyser(image);
+        var result = analyser.Analyse();
+
+        Assert.IsTrue(result.MethodSuccessful, result.ToString());
+        Assert.IsNotNull(result.DecisionFeatures);
+        Assert.IsTrue(double.IsFinite(result.DecisionScore));
+        Assert.AreEqual(result.DecisionScore > 0, result.IsHidingDetected);
+
+        Assert.IsNull(result.DecisionProbability);
+    }
 
     [TestMethod]
     public void ChiSquareUsesCombinedHistogramByDefault()

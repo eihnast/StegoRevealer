@@ -32,7 +32,10 @@ public class ComplexSaMethodResult : LoggedResult, ILoggedAnalysisResult
     public SaDecisionFeatures? DecisionFeatures { get; set; }
 
     public bool IsHidingDetected { get; set; }
-    public double DecisionProbability { get; set; }
+    public double DecisionScore { get; set; }
+
+    /// <summary>Вероятность наличия скрытых данных, если модель предоставляет такую оценку</summary>
+    public double? DecisionProbability { get; set; }
 
     /// <summary>
     /// Время, затраченное на анализ

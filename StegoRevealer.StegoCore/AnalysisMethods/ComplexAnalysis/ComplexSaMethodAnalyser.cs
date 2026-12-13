@@ -146,6 +146,7 @@ public class ComplexSaMethodAnalyser
         var decisionResult = SteganalysisDecision.Calculate(featuresValues);
 
         complexSaMethodResults.IsHidingDetected = decisionResult.IsHidingDetected;
+        complexSaMethodResults.DecisionScore = decisionResult.Score;
         complexSaMethodResults.DecisionProbability = decisionResult.Probability;
         complexSaMethodResults.PixelsNum = pixelsNum;
 

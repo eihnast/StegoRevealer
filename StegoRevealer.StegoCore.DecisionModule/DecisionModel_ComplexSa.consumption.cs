@@ -136,8 +136,9 @@ public partial class DecisionModel_ComplexSa
         [ColumnName(@"Score")]
         public float Score { get; set; }
 
+        // Если модель не выполняет калибровку, столбца Probability в результате нет
         [ColumnName(@"Probability")]
-        public float Probability { get; set; }
+        public float Probability { get; set; } = float.NaN;
 
     }
 
@@ -159,12 +160,12 @@ public partial class DecisionModel_ComplexSa
         var outputSchema = model.GetOutputSchema(inputSchema);
 
         if (outputSchema.GetColumnOrNull(nameof(ModelOutput.PredictedLabel))?.Type != BooleanDataViewType.Instance ||
-            outputSchema.GetColumnOrNull(nameof(ModelOutput.Probability))?.Type != NumberDataViewType.Single)
+            outputSchema.GetColumnOrNull(nameof(ModelOutput.Score))?.Type != NumberDataViewType.Single)
         {
-            throw new InvalidOperationException("The decision model must return PredictedLabel (Boolean) and Probability (Single).");
+            throw new InvalidOperationException("The decision model must return PredictedLabel (Boolean) and Score (Single).");
         }
 
-        return mlContext.Model.CreatePredictionEngine<ModelInput, ModelOutput>(model);
+        return mlContext.Model.CreatePredictionEngine<ModelInput, ModelOutput>(model, ignoreMissingColumns: true);
     }
 
     /// <summary>

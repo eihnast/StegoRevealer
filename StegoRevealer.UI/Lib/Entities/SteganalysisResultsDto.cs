@@ -69,7 +69,8 @@ public class SteganalysisResultsDto
     // COMPLEX
     public SaMethodExecutionState ComplexMethodState { get; private set; } = SaMethodExecutionState.NotExecuted;
     public bool IsHidingDetected { get; private set; }
-    public double DecisionPobability { get; private set; } = 0.0;
+    public double DecisionScore { get; private set; } = 0.0;
+    public double? DecisionPobability { get; private set; }
     public List<string> ComplexMethodErrors { get; private set; } = new();
 
     // 
@@ -152,6 +153,7 @@ public class SteganalysisResultsDto
         {
             ComplexMethodState = GetMethodState(complexSaResult);
             IsHidingDetected = complexSaResult.IsHidingDetected;
+            DecisionScore = complexSaResult.DecisionScore;
             DecisionPobability = complexSaResult.DecisionProbability;
             ComplexMethodErrors = GetErrorsEntries(complexSaResult);
         }

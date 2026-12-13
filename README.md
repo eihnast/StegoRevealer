@@ -204,7 +204,7 @@ StegoRevelaer предоставляет некоторые базовые во�
 
 ### Методика комплексного статистического стегоанализа
 
-Специфические параметры методы отсутствуют
+Специфические параметры метода отсутствуют.
 
 ### Примеры запросов и ответов API
 
@@ -216,42 +216,40 @@ GET http://localhost:11038/api/sa/getDecision?path=e:\img1.png&verboseResult=tru
 ```json
 {
     "isHidingDetected": false,
+    "methodSuccessful": true,
     "steganalysisResult": {
         "chiSquareHorizontalResult": {
-            "messageRelativeVolume": 0.03756906077348066,
-            "messageRelativeVolumesByChannels": {
-                "Red": 0.03756906077348066,
-                "Green": 0.03756906077348066,
-                "Blue": 0.03756906077348066
-            },
-            "elapsedTime": 1171,
+            "messageRelativeVolume": 0.0029296875,
+            "hasVolumeEstimate": true,
+            "messageRelativeVolumesByChannels": null,
+            "elapsedTime": 73,
             "hasErrors": false,
             "methodSuccessful": true
         },
         "chiSquareVerticalResult": {
-            "messageRelativeVolume": 0.03756906077348066,
-            "messageRelativeVolumesByChannels": {
-                "Red": 0.03756906077348066,
-                "Green": 0.03756906077348066,
-                "Blue": 0.03756906077348066
-            },
-            "elapsedTime": 1207,
+            "messageRelativeVolume": 0.008684863523573201,
+            "hasVolumeEstimate": true,
+            "messageRelativeVolumesByChannels": null,
+            "elapsedTime": 25,
             "hasErrors": false,
             "methodSuccessful": true
         },
         "rsResult": {
-            "messageRelativeVolume": 0.04891949547753832,
+            "messageRelativeVolume": 0.0391917562553841,
             "messageRelativeVolumesByChannels": {
-                "Red": 0.04931201359356092,
-                "Green": 0.0629869137533115,
-                "Blue": 0.03445955908574254
+                "Red": 0.020577955774934858,
+                "Green": 0.01539764022851316,
+                "Blue": 0.08159967276270427
             },
-            "elapsedTime": 1174,
+            "elapsedTime": 88,
             "hasErrors": false,
             "methodSuccessful": true
         },
         "kzhaHorizontalResult": {
+            "searchMethod": "Hybrid",
+            "detectionLevel": 0,
             "suspiciousIntervalIsFound": false,
+            "shortIntervalBits": 8,
             "threshold": 0,
             "coefficients": {
                 "firstIndex": 2,
@@ -262,12 +260,15 @@ GET http://localhost:11038/api/sa/getDecision?path=e:\img1.png&verboseResult=tru
             "messageBitsVolume": 0,
             "extractedData": null,
             "suspiciousInterval": null,
-            "elapsedTime": 986,
+            "elapsedTime": 118,
             "hasErrors": false,
             "methodSuccessful": true
         },
         "kzhaVerticalResult": {
+            "searchMethod": "Hybrid",
+            "detectionLevel": 0,
             "suspiciousIntervalIsFound": false,
+            "shortIntervalBits": 8,
             "threshold": 0,
             "coefficients": {
                 "firstIndex": 2,
@@ -278,30 +279,47 @@ GET http://localhost:11038/api/sa/getDecision?path=e:\img1.png&verboseResult=tru
             "messageBitsVolume": 0,
             "extractedData": null,
             "suspiciousInterval": null,
-            "elapsedTime": 986,
+            "elapsedTime": 11,
             "hasErrors": false,
             "methodSuccessful": true
         },
         "statmResult": {
-            "noiseValue": 24.422111332221387,
-            "sharpnessValue": 82.5,
-            "blurValue": 0.43435297405369355,
-            "contrastValue": 0.7423836637778976,
+            "noiseValue": 1.30301657901922,
+            "sharpnessValue": 157,
+            "blurValue": 0.35881517136103924,
+            "contrastValue": 3.6334156056968845,
             "entropyValues": {
-                "shennon": 7.58329440639484,
+                "shennon": 7.519705718949342,
                 "vaida": 0,
                 "tsallis": 0,
-                "renyi": 7.553087210270699,
+                "renyi": 7.4937662710985755,
                 "havard": 0
             },
-            "elapsedTime": 1350,
+            "elapsedTime": 287,
             "hasErrors": false,
             "methodSuccessful": true
         },
-        "pixelsNum": 814500,
+        "pixelsNum": 825344,
+        "decisionFeatures": {
+            "chiSquareHorizontalVolume": 0.0029296875,
+            "chiSquareVerticalVolume": 0.008684863523573201,
+            "rsVolume": 0.0391917562553841,
+            "kzhaHorizontalThreshold": 0,
+            "kzhaHorizontalMessageBitVolume": 0,
+            "kzhaVerticalThreshold": 0,
+            "kzhaVerticalMessageBitVolume": 0,
+            "noiseValue": 1.30301657901922,
+            "sharpnessValue": 157,
+            "blurValue": 0.35881517136103924,
+            "contrastValue": 3.6334156056968845,
+            "entropyShennonValue": 7.519705718949342,
+            "entropyRenyiValue": 7.4937662710985755,
+            "pixelsNumber": 825344
+        },
         "isHidingDetected": false,
-        "decisionProbability": 0.3095238208770752,
-        "elapsedTime": 1379,
+        "decisionScore": -105.49830627441406,
+        "decisionProbability": null,
+        "elapsedTime": 855,
         "hasErrors": false,
         "methodSuccessful": true
     }
