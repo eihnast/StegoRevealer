@@ -209,7 +209,7 @@ public static class FrequencyViewTools
                 bNew = Math.Max(b, threshold);
             }
 
-            // Строгое ">" — если ровно на границе, слегка увеличим |v2|
+            // Строгое ">" - если ровно на границе, слегка увеличим |v2|
             if (!(bNew - aNew > threshold))
                 bNew = ModifyingCoeffsNextAwayFromZero(v2 >= 0 ? +bNew : -bNew, increaseAbs: true) * Math.Sign(bNew == 0 ? 1 : (v2 >= 0 ? 1 : -1)) is var tmp 
                     ? Math.Abs(tmp) 

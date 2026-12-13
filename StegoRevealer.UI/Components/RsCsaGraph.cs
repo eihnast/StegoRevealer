@@ -123,7 +123,7 @@ public class RsCsaGraph : Control
                 canvas.DrawPath(path, outlinePaint);
             }
 
-            // Подпись — по центру тяжести (центроид)
+            // Подпись - по центру тяжести (центроид)
             float cx = 0, cy = 0;
             foreach (var p in points)
             {

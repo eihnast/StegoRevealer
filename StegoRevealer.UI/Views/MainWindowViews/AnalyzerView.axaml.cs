@@ -181,8 +181,8 @@ public partial class AnalyzerView : UserControl
         if (IsMethodStateExecuted(results.MethodKzhaState))
         {
             KzhaIntervalFoundedValue.Text = results.KzhaSuspiciousIntervalIsFound
-                ? _vm.L["AnalyzerTab.Results.HidingDetected"]
-                : _vm.L["AnalyzerTab.Results.HidingNotDetected"];
+                ? _vm.L["Common.Yes"]
+                : _vm.L["Common.No"];
             if (results.KzhaShortIntervalBits is int shortIntervalBits)
                 ToolTip.SetTip(KzhaIntervalFoundedValue, string.Format(
                     _vm.L["AnalyzerTab.Results.KzchaMethod.ShortInterval"],

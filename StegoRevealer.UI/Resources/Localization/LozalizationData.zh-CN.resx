@@ -209,7 +209,7 @@
     <value>参数</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>通过综合隐写分析检测到的嵌入</value>
+    <value>综合隐写分析检测到的 LSB 嵌入</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>无法确定</value>

@@ -209,7 +209,7 @@ Scientific Advisor: V. G. Sidorenko</value>
     <value>Parameters</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>Embedding Detected by Comprehensive Steganalysis</value>
+    <value>LSB Embedding Detected by Comprehensive Steganalysis</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>Cannot Determine</value>

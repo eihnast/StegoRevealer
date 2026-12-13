@@ -209,7 +209,7 @@ Directeur scientifique : V. G. Sidorenko</value>
     <value>Paramètres</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>Insertion détectée par la méthode de stéganalyse complète</value>
+    <value>Insertion dans les LSB selon la stéganalyse complète</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>Impossible à déterminer</value>

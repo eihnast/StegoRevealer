@@ -58,7 +58,7 @@ internal sealed class FanTrainingModel
         if (!string.Equals(hash, metadata.TrainingSetSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The FAN training set does not match its metadata.");
 
-        // Первый массив — чистые признаки, второй — признаки копий с N(0,1).
+        // Первый массив - чистые признаки, второй - признаки копий с N(0,1).
         // Старый одноклассовый ресурс намеренно не поддерживается.
         var training = MessagePackSerializer.Deserialize<double[][][]>(bytes);
 

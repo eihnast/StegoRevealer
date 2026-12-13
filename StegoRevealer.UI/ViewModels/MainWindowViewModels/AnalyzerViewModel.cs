@@ -778,7 +778,10 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.FanValue) + fanResult);
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.ZcaValue) + GetResultStringByState(CurrentResults.MethodZcaState, CurrentResults.IsZcaHidingDetected));
 
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaDetection) + GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaSuspiciousIntervalIsFound));
+        string kzhaResult = CurrentResults.MethodKzhaState == SaMethodExecutionState.NotExecuted
+            ? Constants.ResultsDefaults.NotAnalyzed
+            : GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaSuspiciousIntervalIsFound ? Constants.ResultsDefaults.Yes : Constants.ResultsDefaults.No);
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaDetection) + kzhaResult);
         if (CurrentResults.KzhaSuspiciousIntervalIsFound)
         {
             results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaBitsNum) + GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaMessageBitsVolume));

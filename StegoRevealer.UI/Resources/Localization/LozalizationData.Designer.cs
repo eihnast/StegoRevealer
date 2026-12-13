@@ -70,7 +70,7 @@ namespace StegoRevealer.UI.Resources.Localization {
         }
         
         /// <summary>
-        ///   Ищет локализованную строку, похожую на Встраивание согласно методике комплексного стегоанализа.
+        ///   Ищет локализованную строку, похожую на Встраивание в НЗБ по методике комплексного стегоанализа.
         /// </summary>
         public static string AnalyzerTab_Results_ComplexMethodTitle {
             get {

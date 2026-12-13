@@ -4,6 +4,40 @@
              RequestedThemeVariant="Dark">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
+	<Application.Resources>
+		<SolidColorBrush x:Key="InputBackground" Color="#252525" />
+		<SolidColorBrush x:Key="InputBackgroundHover" Color="#2D2D2D" />
+		<SolidColorBrush x:Key="InputBackgroundDisabled" Color="#222222" />
+		<SolidColorBrush x:Key="InputBorder" Color="#464646" />
+		<SolidColorBrush x:Key="InputBorderHover" Color="#666666" />
+		<SolidColorBrush x:Key="InputBorderDisabled" Color="#3B3B3B" />
+		<SolidColorBrush x:Key="InputBorderFocus" Color="#77A999" />
+
+		<StaticResource x:Key="TextControlBackground" ResourceKey="InputBackground" />
+		<StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="InputBackgroundHover" />
+		<StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="InputBackground" />
+		<StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="InputBackgroundDisabled" />
+		<StaticResource x:Key="TextControlBorderBrush" ResourceKey="InputBorder" />
+		<StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="InputBorderHover" />
+		<StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="InputBorderFocus" />
+		<StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="InputBorderDisabled" />
+		<Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
+		<Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+
+		<StaticResource x:Key="ComboBoxBackground" ResourceKey="InputBackground" />
+		<StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="InputBackgroundHover" />
+		<StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="InputBackgroundHover" />
+		<StaticResource x:Key="ComboBoxBackgroundDisabled" ResourceKey="InputBackgroundDisabled" />
+		<StaticResource x:Key="ComboBoxBackgroundUnfocused" ResourceKey="InputBackgroundHover" />
+		<StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="InputBorder" />
+		<StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="InputBorderHover" />
+		<StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="InputBorderFocus" />
+		<StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="InputBorderDisabled" />
+		<StaticResource x:Key="ComboBoxBackgroundBorderBrushFocused" ResourceKey="InputBorderFocus" />
+		<StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="InputBackgroundDisabled" />
+		<StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="InputBorder" />
+	</Application.Resources>
+
     <Application.Styles>
         <FluentTheme DensityStyle="Compact">
 			<FluentTheme.Palettes>

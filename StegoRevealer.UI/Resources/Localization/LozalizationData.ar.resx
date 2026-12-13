@@ -209,7 +209,7 @@
     <value>إعدادات</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>إدراج تم كشفه بواسطة طريقة التحليل الإخفائي الشامل</value>
+    <value>الإدراج في LSB وفقًا للتحليل الإخفائي الشامل</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>غير ممكن التحديد</value>

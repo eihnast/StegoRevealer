@@ -209,7 +209,7 @@
     <value>تنظیمات</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>جاسازی شناسایی شده توسط روش استگوانالیز جامع</value>
+    <value>جاسازی در LSB بر اساس استگوانالیز جامع</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>قابل تشخیص نیست</value>

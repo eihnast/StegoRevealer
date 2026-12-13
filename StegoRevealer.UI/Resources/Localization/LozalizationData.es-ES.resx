@@ -209,7 +209,7 @@ Director científico: V. G. Sidorenko</value>
     <value>Parámetros</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>Inserción detectada por el método de esteganálisis integral</value>
+    <value>Inserción en LSB según el esteganálisis integral</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>Imposible de determinar</value>

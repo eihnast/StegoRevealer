@@ -8,7 +8,7 @@ using StegoRevealer.StegoCore.ScMath;
 namespace StegoRevealer.StegoCore.AnalysisMethods.ChiSquareAnalysis;
 
 /*
- * Westfeld, A. Attacks on Steganographic Systems Breaking the Steganographic Utilities EzStego, Jsteg, Steganos, and S-Tools—and Some Lessons Learned 
+ * Westfeld, A. Attacks on Steganographic Systems Breaking the Steganographic Utilities EzStego, Jsteg, Steganos, and S-Tools-and Some Lessons Learned 
  * / A. Westfeld, A. Pfitzmann // Lecture Notes in Computer Science. – 2000. – № 1768 – С. 61–76.
  * https://www.researchgate.net/publication/237443197_Attacks_on_Steganographic_Systems_Breaking_the_Steganographic_Utilities_EzStego_Jsteg_Steganos_and_S-Tools-and_Some_Lessons_Learned
  */

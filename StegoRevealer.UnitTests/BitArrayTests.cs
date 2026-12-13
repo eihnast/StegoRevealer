@@ -371,7 +371,7 @@ public class BitArrayTests
     [TestMethod]
     public void CheckStringToBitArrayWithLinearOrder()
     {
-        string data = "j2cР—";  // 01101010 , 00110010 , 01100011 , 11010000 10100000 , 11100010 10000000 10010100
+        string data = "j2cР-";  // 01101010 , 00110010 , 01100011 , 11010000 10100000 , 11100010 10000000 10010100
         byte[] dataBytes = new byte[] { 106, 50, 99, 208, 160, 226, 128, 148 };
         var dataBitArray = StringBitsTools.StringToBitArray(data);
         
@@ -391,7 +391,7 @@ public class BitArrayTests
     [TestMethod]
     public void CheckStringToBitArrayWithReversedOrder()
     {
-        string data = "j2cР—";  // 01101010 , 00110010 , 01100011 , 11010000 10100000 , 11100010 10000000 10010100
+        string data = "j2cР-";  // 01101010 , 00110010 , 01100011 , 11010000 10100000 , 11100010 10000000 10010100
         byte[] dataBytes = new byte[] { 106, 50, 99, 208, 160, 226, 128, 148 };
         var dataBitArray = StringBitsTools.StringToBitArray(data, linearBitArrays: false);
 
@@ -411,7 +411,7 @@ public class BitArrayTests
     [TestMethod]
     public void CheckBitArrayToString_OverStringToPitMethod()
     {
-        string data = "j2cР—";  // 01101010 , 00110010 , 01100011 , 11010000 10100000 , 11100010 10000000 10010100
+        string data = "j2cР-";  // 01101010 , 00110010 , 01100011 , 11010000 10100000 , 11100010 10000000 10010100
         var bitArrayWithLinearOrder = StringBitsTools.StringToBitArray(data, linearBitArrays: true);
         var bitArrayWithReversedOrder = StringBitsTools.StringToBitArray(data, linearBitArrays: false);
 

@@ -209,7 +209,7 @@
     <value>Параметры</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>Встраивание согласно методике комплексного стегоанализа</value>
+    <value>Встраивание в НЗБ по методике комплексного стегоанализа</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>невозможно определить</value>
@@ -230,7 +230,7 @@
     <value>Встраивание по методу анализа сжатия по Жилкину</value>
   </data>
   <data name="AnalyzerTab.Results.KzchaMethod.ShortInterval" xml:space="preserve">
-    <value>Найден участок длиной {0} бит. Минимум для обнаружения и автоизвлечения — {1} бит.</value>
+    <value>Найден участок длиной {0} бит. Минимум для обнаружения и автоизвлечения - {1} бит.</value>
   </data>
   <data name="AnalyzerTab.Results.KzchaMethod.FoundInterval" xml:space="preserve">
     <value>Обнаружен подозрительный интервал при стегоанализе Коха-Жао</value>

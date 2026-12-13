@@ -205,7 +205,7 @@ public class KzhaAnalyser
             if (longestShortInterval > 0)
             {
                 result.ShortIntervalBits = longestShortInterval;
-                result.LogInfo($"Найден участок длиной {longestShortInterval} бит. Минимальная длина для обнаружения — {KzhaResult.MinimumDetectedBits} бит.");
+                result.LogInfo($"Найден участок длиной {longestShortInterval} бит. Минимальная длина для обнаружения - {KzhaResult.MinimumDetectedBits} бит.");
                 return;
             }
             result.LogInfo("Подозрительный участок, прошедший условия выбранного режима, не найден.");
