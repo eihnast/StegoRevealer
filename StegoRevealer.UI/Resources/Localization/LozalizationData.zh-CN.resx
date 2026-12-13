@@ -616,6 +616,9 @@
   <data name="ApiLauncherTab.Config.HttpsRedirection" xml:space="preserve">
     <value>使用 HTTPS 重定向</value>
   </data>
+  <data name="ApiLauncherTab.Config.MaxConcurrentAnalyses" xml:space="preserve">
+    <value>最大并发分析数</value>
+  </data>
   <data name="ApiLauncherTab.Config.Title" xml:space="preserve">
     <value>API 配置</value>
   </data>

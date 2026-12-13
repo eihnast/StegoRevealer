@@ -340,6 +340,15 @@ namespace StegoRevealer.UI.Resources.Localization {
         }
         
         /// <summary>
+        ///   Ищет локализованную строку, похожую на Максимум одновременных анализов.
+        /// </summary>
+        public static string ApiLauncherTab_Config_MaxConcurrentAnalyses {
+            get {
+                return ResourceManager.GetString("ApiLauncherTab.Config.MaxConcurrentAnalyses", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Ищет локализованную строку, похожую на Конфигурация API.
         /// </summary>
         public static string ApiLauncherTab_Config_Title {

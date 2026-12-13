@@ -4,9 +4,12 @@ using ReactiveUI;
 using StegoRevealer.UI.Tools.MvvmTools;
 using StegoRevealer.UI.ViewModels.BaseViewModels;
 using StegoRevelaer.API;
+using StegoRevelaer.API.Entities.ApiConfig;
 using StegoRevelaer.API.Services;
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reactive;
 using System.Text;
 using System.Threading.Tasks;
@@ -93,6 +96,23 @@ public class ApiLauncherViewModel : MainWindowViewModelBaseChild
             ApiConfigurator.Settings.HttpAddress = value;
             ApiConfigurator.SaveConfig();
             this.RaiseAndSetIfChanged(ref _configHttpAddressValue, value);
+        }
+    }
+
+    public List<int> MaxConcurrentAnalysesValues { get; } = Enumerable.Range(1, ApiConfig.MaxConcurrentAnalysesLimit).ToList();
+
+    private int _configMaxConcurrentAnalyses = ApiConfigurator.Settings.MaxConcurrentAnalyses;
+    public int ConfigMaxConcurrentAnalyses
+    {
+        get => _configMaxConcurrentAnalyses;
+        set
+        {
+            if (IsApiLaunched || value < 1 || value > ApiConfig.MaxConcurrentAnalysesLimit || value == _configMaxConcurrentAnalyses)
+                return;
+
+            ApiConfigurator.Settings.MaxConcurrentAnalyses = value;
+            ApiConfigurator.SaveConfig();
+            this.RaiseAndSetIfChanged(ref _configMaxConcurrentAnalyses, value);
         }
     }
 

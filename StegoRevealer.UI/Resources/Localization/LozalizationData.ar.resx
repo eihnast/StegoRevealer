@@ -616,6 +616,9 @@
   <data name="ApiLauncherTab.Config.HttpsRedirection" xml:space="preserve">
     <value>استخدام إعادة التوجيه إلى HTTPS</value>
   </data>
+  <data name="ApiLauncherTab.Config.MaxConcurrentAnalyses" xml:space="preserve">
+    <value>الحد الأقصى للتحليلات المتزامنة</value>
+  </data>
   <data name="ApiLauncherTab.Config.Title" xml:space="preserve">
     <value>إعدادات API</value>
   </data>

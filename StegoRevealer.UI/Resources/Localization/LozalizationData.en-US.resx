@@ -616,6 +616,9 @@ Scientific Advisor: V. G. Sidorenko</value>
   <data name="ApiLauncherTab.Config.HttpsRedirection" xml:space="preserve">
     <value>Use HTTPS Redirection</value>
   </data>
+  <data name="ApiLauncherTab.Config.MaxConcurrentAnalyses" xml:space="preserve">
+    <value>Maximum concurrent analyses</value>
+  </data>
   <data name="ApiLauncherTab.Config.Title" xml:space="preserve">
     <value>API Configuration</value>
   </data>

@@ -616,6 +616,9 @@ Directeur scientifique : V. G. Sidorenko</value>
   <data name="ApiLauncherTab.Config.HttpsRedirection" xml:space="preserve">
     <value>Utiliser la redirection vers HTTPS</value>
   </data>
+  <data name="ApiLauncherTab.Config.MaxConcurrentAnalyses" xml:space="preserve">
+    <value>Nombre maximal d’analyses simultanées</value>
+  </data>
   <data name="ApiLauncherTab.Config.Title" xml:space="preserve">
     <value>Configuration de l’API</value>
   </data>

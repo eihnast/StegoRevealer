@@ -40,6 +40,8 @@ namespace StegoRevealer.UI.ViewModels.MainWindowViewModels;
 
 public class AnalyzerViewModel : MainWindowViewModelBaseChild
 {
+    private static readonly AnalysisExecution _analysisExecution = new(Configurator.Settings.MaxConcurrentAnalyses);
+
     // Параметры методов стегоанализа
     private ChiSquareParameters? _chiSquareParameters = null;
     private RsParameters? _rsParameters = null;
@@ -658,7 +660,7 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
 
         CommonLogger.LogInfo("Starting steganalysis algorithms");
 
-        var result = await JointAnalysisStarter.Start(jointAnalysisParams);
+        var result = await _analysisExecution.RunWithLimitAsync(() => JointAnalysisStarter.Start(jointAnalysisParams));
         return result;
     }
 

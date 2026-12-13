@@ -35,7 +35,8 @@ public class ApiHost
             .AddApplicationPart(typeof(ApiHost).Assembly)
             .AddControllersAsServices();
 
-        builder.Services.AddSingleton<AnalysisRequestGate>();
+        int maxConcurrentAnalyses = config.MaxConcurrentAnalyses;
+        builder.Services.AddSingleton(_ => new AnalysisRequestGate(maxConcurrentAnalyses));
         builder.Services.AddOpenApi();
 
         ApiLogger.LogInfo("Starting StegoRevelaer API...");
@@ -44,6 +45,7 @@ public class ApiHost
 
         ApiLogger.DefaultLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ApiHost");
         ApiLogger.LogInfo("Building StegoRevelaer API Host...");
+        ApiLogger.LogInfo($"Maximum concurrent analyses: {maxConcurrentAnalyses}");
 
         RegisterClosingOperations(app.Lifetime);
 

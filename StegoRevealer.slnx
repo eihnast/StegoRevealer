@@ -20,7 +20,6 @@
   <Project Path="StegoRevealer.CLI/StegoRevealer.CLI.csproj" />
   <Project Path="StegoRevealer.Common/StegoRevealer.Common.csproj" />
   <Project Path="StegoRevealer.StegoCore.DecisionModule/StegoRevealer.StegoCore.DecisionModule.csproj" />
-  <Project Path="StegoRevealer.StegoCore.TrainingModule/StegoRevealer.StegoCore.TrainingModule.csproj" />
   <Project Path="StegoRevealer.StegoCore/StegoRevealer.StegoCore.csproj" />
   <Project Path="StegoRevealer.UI.Desktop/StegoRevealer.UI.Desktop.csproj" />
   <Project Path="StegoRevealer.UI/StegoRevealer.UI.csproj" />
