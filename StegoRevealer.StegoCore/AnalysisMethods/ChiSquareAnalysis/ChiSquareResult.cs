@@ -55,6 +55,7 @@ public class ChiSquareResult : LoggedResult, ILoggedAnalysisResult
     /// Изображение (если визуализация включена)
     /// </summary>
     [JsonIgnore]
+    [Newtonsoft.Json.JsonIgnore]
     public ImageHandler? Image { get; set; }
     
     /// <summary>

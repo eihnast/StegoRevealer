@@ -12,14 +12,14 @@
 
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
-		<Version>26.12.63</Version>
+		<Version>26.12.64</Version>
 		<Title>Stego Revealer Core</Title>
 		<Authors>Iaroslav Grachev</Authors>
 		<Description>Stego Revealer Core - ядро методов стеганографии и стегоанализа проекта Stego Revealer</Description>
-		<PackageIcon>Assets\AppCoreIconPackage.png</PackageIcon>
+		<PackageIcon>Assets/AppCoreIconPackage.png</PackageIcon>
 		<PackageTags>steganography; steganalysis; stego</PackageTags>
-		<FileVersion>26.12.63.1706</FileVersion>
-		<AssemblyVersion>26.12.63.1706</AssemblyVersion>
+		<FileVersion>26.12.64.1832</FileVersion>
+		<AssemblyVersion>26.12.64.1832</AssemblyVersion>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
@@ -52,9 +52,9 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<None Include="..\..\Resources\AppIconBigCore.png">
+		<None Update="Assets\AppCoreIconPackage.png">
 			<Pack>True</Pack>
-			<PackagePath>\</PackagePath>
+			<PackagePath>Assets/AppCoreIconPackage.png</PackagePath>
 		</None>
 	</ItemGroup>
 
@@ -73,12 +73,6 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\StegoRevealer.StegoCore.DecisionModule\StegoRevealer.StegoCore.DecisionModule.csproj" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<Content Update="C:\Users\yaros\.nuget\packages\accord\3.8.0\build\Accord.dll.config">
-			<CopyToOutputDirectory>Never</CopyToOutputDirectory>
-		</Content>
 	</ItemGroup>
 
 </Project>

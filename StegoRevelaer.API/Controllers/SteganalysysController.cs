@@ -52,7 +52,7 @@ public class SteganalysysController : ControllerBase
 
             return new JsonResult(new
             {
-                IsHidingDetected = result?.MethodSuccessful == true ? result.IsHidingDetected : (bool?)null,
+                IsHidingDetected = result?.HidingDecision,
                 MethodSuccessful = result?.MethodSuccessful ?? false,
                 steganalysisResult = verboseResult ? result : null
             });

@@ -788,19 +788,26 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
             results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaIndexes) + (CurrentResults.KzhaSuspiciousInterval is null ? "" :
                 $"[{GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaSuspiciousInterval.Value.leftInd)}, " +
                 $"{GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaSuspiciousInterval.Value.rightInd)}]"));
-            results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaThreshold) + GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaThreshold));
+            results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaThreshold) + GetResultStringByState(CurrentResults.MethodKzhaState, Common.Tools.GetFormattedDouble(CurrentResults.KzhaThreshold)));
             results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaCoeffs)
                 + (CurrentResults.KzhaCoefficients is null ? "" : GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaCoefficients.Value.ToString())));
             results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.KzhaExtractedInfo)
                 + (CurrentResults.KzhaExtractedData is null ? "" : GetResultStringByState(CurrentResults.MethodKzhaState, CurrentResults.KzhaExtractedData)));
         }
 
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmNoise) + Common.Tools.GetLongFormattedDouble(CurrentResults.StatmNoiseValue));
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmSharpness) + Common.Tools.GetLongFormattedDouble(CurrentResults.StatmSharpnessValue));
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmBlur) + Common.Tools.GetLongFormattedDouble(CurrentResults.StatmBlurValue));
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmContrast) + Common.Tools.GetLongFormattedDouble(CurrentResults.StatmContrastValue));
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmShennon) + Common.Tools.GetLongFormattedDouble(CurrentResults.StatmEntropyShennonValue));
-        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmRenyi) + Common.Tools.GetLongFormattedDouble(CurrentResults.StatmEntropyRenyiValue));
+        string GetStatmValue(double value) => CurrentResults.StatmCalcState switch
+        {
+            SaMethodExecutionState.NotExecuted => Constants.ResultsDefaults.NotAnalyzed,
+            SaMethodExecutionState.FatalError => Constants.ResultsDefaults.WasFatalError,
+            _ => Common.Tools.GetLongFormattedDouble(value)
+        };
+
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmNoise) + GetStatmValue(CurrentResults.StatmNoiseValue));
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmSharpness) + GetStatmValue(CurrentResults.StatmSharpnessValue));
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmBlur) + GetStatmValue(CurrentResults.StatmBlurValue));
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmContrast) + GetStatmValue(CurrentResults.StatmContrastValue));
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmShennon) + GetStatmValue(CurrentResults.StatmEntropyShennonValue));
+        results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.StatmRenyi) + GetStatmValue(CurrentResults.StatmEntropyRenyiValue));
         results.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.ElapsedTime) + CurrentResults.ElapsedTime);
 
         await _mainWindowViewModel.CopyToClipboard(results.ToString());
@@ -812,7 +819,7 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
 
         var results = new
         {
-            _currentJointAnalysisResult.ComplexSaMethodResults?.IsHidingDetected,
+            IsHidingDetected = _currentJointAnalysisResult.ComplexSaMethodResults?.HidingDecision,
             SteganalysisResult = _currentJointAnalysisResult
         };
 
@@ -821,6 +828,8 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
 
     private string GetResultStringByState(SaMethodExecutionState state, double? result)
     {
+        if (state is SaMethodExecutionState.NotExecuted)
+            return Constants.ResultsDefaults.NotAnalyzed;
         if (state is SaMethodExecutionState.FatalError)
             return Constants.ResultsDefaults.WasFatalError;
 
@@ -832,6 +841,10 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
         state is SaMethodExecutionState.FatalError ? Constants.ResultsDefaults.WasFatalError : result.ToString();
     private string GetResultStringByState(SaMethodExecutionState state, string result) =>
         state is SaMethodExecutionState.FatalError ? Constants.ResultsDefaults.WasFatalError : result;
-    private string GetResultStringByState(SaMethodExecutionState state, bool result) =>
-        state is SaMethodExecutionState.FatalError ? Constants.ResultsDefaults.WasFatalError : (result ? Constants.ResultsDefaults.Detected : Constants.ResultsDefaults.NotDetected);
+    private string GetResultStringByState(SaMethodExecutionState state, bool result) => state switch
+    {
+        SaMethodExecutionState.NotExecuted => Constants.ResultsDefaults.NotAnalyzed,
+        SaMethodExecutionState.FatalError => Constants.ResultsDefaults.WasFatalError,
+        _ => result ? Constants.ResultsDefaults.Detected : Constants.ResultsDefaults.NotDetected
+    };
 }

@@ -56,7 +56,8 @@ public class SteganalysisProcessor
         bool completed = result.ChiSquareResult?.MethodSuccessful != false &&
             result.RsResult?.MethodSuccessful != false &&
             result.KzhaResult?.MethodSuccessful != false &&
-            result.StatmResult?.MethodSuccessful != false;
+            result.StatmResult?.MethodSuccessful != false &&
+            result.ComplexSaMethodResults is null or { MethodSuccessful: true } or { InsufficientData: true };
         var errors = result.CollectErrors();
         if (errors.Count > 0)
             CommonLogger.LogWarning($"Steganalysis messages for '{path}': {string.Join(Environment.NewLine, errors)}");

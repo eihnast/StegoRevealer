@@ -33,6 +33,39 @@ public class StegoAnalysisTests
     }
 
     [TestMethod]
+    public void ComplexDecisionIsUnavailableForUniformImage()
+    {
+        string path = Path.Combine(Helper.GetAssemblyDir(), "TestData", "SA_img2.png");
+        using var image = new ImageHandler(path);
+        image.GetScImage().EditPixelRows((_, row) => row.Fill(new ScPixel(0, 0, 0)));
+
+        var result = new ComplexSaMethodAnalyser(image).Analyse();
+
+        Assert.IsTrue(result.ChiSquareHorizontalResult.MethodSuccessful);
+        Assert.IsFalse(result.ChiSquareHorizontalResult.HasVolumeEstimate);
+        Assert.IsFalse(result.MethodSuccessful);
+        Assert.IsTrue(result.InsufficientData);
+        Assert.IsNull(result.HidingDecision);
+        Assert.IsNull(result.ScoreEstimate);
+    }
+
+    [TestMethod]
+    public void ChiSquareVisualizationIsExcludedFromClipboardJson()
+    {
+        string path = Path.Combine(Helper.GetAssemblyDir(), "TestData", "SA_img2.png");
+        using var image = new ImageHandler(path);
+        var analyser = new ChiSquareAnalyser(new ChiSquareParameters(image) { Visualize = true });
+        var result = analyser.Analyse();
+
+        using var preview = result.Image;
+        Assert.IsNotNull(preview, result.ToString());
+
+        var json = Newtonsoft.Json.Linq.JObject.FromObject(result);
+        Assert.IsNull(json["Image"]);
+        Assert.IsNotNull(json["MessageRelativeVolume"]);
+    }
+
+    [TestMethod]
     public void ChiSquareUsesCombinedHistogramByDefault()
     {
         string path = Path.Combine(Helper.GetAssemblyDir(), "TestData", "SA_img2.png");
@@ -44,6 +77,25 @@ public class StegoAnalysisTests
         Assert.IsTrue(analyser.Params.UseUnitedCnum);
         Assert.IsTrue(result.HasVolumeEstimate, result.ToString());
         Assert.IsNull(result.MessageRelativeVolumesByChannels);
+    }
+
+    [TestMethod]
+    public void ComplexDecisionJsonDistinguishesFailedAndNegativeResults()
+    {
+        var result = new ComplexSaMethodResult { MethodSuccessful = false };
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var api = System.Text.Json.JsonSerializer.SerializeToElement(result, options);
+        var clipboard = Newtonsoft.Json.Linq.JObject.FromObject(result);
+        Assert.AreEqual(System.Text.Json.JsonValueKind.Null, api.GetProperty("isHidingDetected").ValueKind);
+        Assert.AreEqual(System.Text.Json.JsonValueKind.Null, api.GetProperty("decisionScore").ValueKind);
+        Assert.AreEqual(Newtonsoft.Json.Linq.JTokenType.Null, clipboard["IsHidingDetected"]!.Type);
+        Assert.AreEqual(Newtonsoft.Json.Linq.JTokenType.Null, clipboard["DecisionScore"]!.Type);
+
+        result.MethodSuccessful = true;
+        result.DecisionScore = -1;
+        api = System.Text.Json.JsonSerializer.SerializeToElement(result, options);
+        Assert.IsFalse(api.GetProperty("isHidingDetected").GetBoolean());
+        Assert.AreEqual(-1.0, api.GetProperty("decisionScore").GetDouble());
     }
 
     [TestMethod]

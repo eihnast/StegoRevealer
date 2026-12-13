@@ -1,102 +1,153 @@
-# This workflow uses actions that are not certified by GitHub.
-# They are provided by a third-party and are governed by
-# separate terms of service, privacy policy, and support
-# documentation.
-
-# This workflow will build, test, sign and package a WPF or Windows Forms desktop application
-# built on .NET Core.
-# To learn how to migrate your existing application to .NET Core,
-# refer to https://docs.microsoft.com/en-us/dotnet/desktop-wpf/migration/convert-project-from-net-framework
-#
-# To configure this workflow:
-#
-# 1. Configure environment variables
-# GitHub sets default environment variables for every workflow run.
-# Replace the variables relative to your project in the "env" section below.
-#
-# 2. Signing
-# Generate a signing certificate in the Windows Application
-# Packaging Project or add an existing signing certificate to the project.
-# Next, use PowerShell to encode the .pfx file using Base64 encoding
-# by running the following Powershell script to generate the output string:
-#
-# $pfx_cert = Get-Content '.\SigningCertificate.pfx' -Encoding Byte
-# [System.Convert]::ToBase64String($pfx_cert) | Out-File 'SigningCertificate_Encoded.txt'
-#
-# Open the output file, SigningCertificate_Encoded.txt, and copy the
-# string inside. Then, add the string to the repo as a GitHub secret
-# and name it "Base64_Encoded_Pfx."
-# For more information on how to configure your signing certificate for
-# this workflow, refer to https://github.com/microsoft/github-actions-for-desktop-apps#signing
-#
-# Finally, add the signing certificate password to the repo as a secret and name it "Pfx_Key".
-# See "Build the Windows Application Packaging project" below to see how the secret is used.
-#
-# For more information on GitHub Actions, refer to https://github.com/features/actions
-# For a complete CI/CD sample to get started with GitHub Action workflows for Desktop Applications,
-# refer to https://github.com/microsoft/github-actions-for-desktop-apps
-
 name: Stego Revealer Pipeline
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main, develop]
   pull_request:
-    branches: [ "main" ]
+    branches: [main]
+  workflow_dispatch:
 
-env:
-  build_type: Release
+permissions:
+  contents: read
 
 jobs:
-
-  build_windows:
-    runs-on: windows-latest  # https://help.github.com/en/actions/reference/workflow-syntax-for-github-actions#jobsjob_idruns-on
+  build:
+    name: ${{ matrix.job }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job: build_windows
+            os: windows-latest
+            rid: win-x64
+            profile: win64
+            artifact: StegoRevealerWin
+            extension: .exe
+          - job: build_linux
+            os: ubuntu-24.04
+            rid: linux-x64
+            profile: lin64
+            artifact: StegoRevealerLin
+            extension: ''
+    runs-on: ${{ matrix.os }}
+    env:
+      RID: ${{ matrix.rid }}
+      PROFILE: ${{ matrix.profile }}
+      EXE: ${{ matrix.extension }}
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    defaults:
+      run:
+        shell: pwsh
     steps:
-    - name: Checkout
-      uses: actions/checkout@v3
-      with:
-        fetch-depth: 0
-    - name: Install .NET Core
-      uses: actions/setup-dotnet@v3
-      with:
-        dotnet-version: 10.0.x
-    - name: Restore the application
-      run: dotnet restore
-    - name: Build
-      run: dotnet build -c Release --no-restore
-    - name: Execute unit tests
-      run: dotnet test -c Release --no-build --verbosity normal
-    - name: Publish
-      run: dotnet publish StegoRevealer.UI.Desktop\StegoRevealer.UI.Desktop.csproj --configuration Release --output bin\Publish\win --runtime win-x64 -f net10.0 --self-contained true
-    - name: Upload build artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: StegoRevealerWin
-        path: bin\Publish\win\StegoRevealer.exe
-        if-no-files-found: error
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-  build_linux:
-    runs-on: ubuntu-latest  # https://help.github.com/en/actions/reference/workflow-syntax-for-github-actions#jobsjob_idruns-on
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v3
-      with:
-        fetch-depth: 0
-    - name: Install .NET Core
-      uses: actions/setup-dotnet@v3
-      with:
-        dotnet-version: 10.0.x
-    - name: Restore the application
-      run: dotnet restore
-    - name: Build
-      run: dotnet build -c Release --no-restore
-#    - name: Execute unit tests
-#      run: dotnet test -c Release --no-build --verbosity normal
-    - name: Publish
-      run: dotnet publish StegoRevealer.UI.Desktop/StegoRevealer.UI.Desktop.csproj --configuration Release --output bin/Publish/lin --runtime linux-x64 -f net10.0 --self-contained true
-    - name: Upload build artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: StegoRevealerLin
-        path: bin/Publish/lin/StegoRevealer
-        if-no-files-found: error
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Select .NET 10 SDK
+        run: |
+          if (-not (Test-Path -LiteralPath 'global.json')) {
+            '{"sdk":{"version":"10.0.100","rollForward":"latestFeature","allowPrerelease":false}}' |
+              Set-Content -LiteralPath 'global.json' -Encoding utf8
+          }
+          dotnet --version
+
+      - name: Restore
+        run: dotnet restore StegoRevealer.slnx
+
+      - name: Build
+        run: dotnet build StegoRevealer.slnx -c Release --no-restore
+
+      - name: Test
+        run: dotnet test StegoRevealer.slnx -c Release --no-build --logger trx --results-directory TestResults
+
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tests-${{ matrix.rid }}
+          path: TestResults/*.trx
+          if-no-files-found: ignore
+
+      - name: Pack StegoCore and its decision model
+        if: runner.os == 'Windows'
+        run: |
+          foreach ($project in 'StegoRevealer.StegoCore.DecisionModule', 'StegoRevealer.StegoCore') {
+            dotnet pack "$project/$project.csproj" --no-build -c Release -o packages
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Upload NuGet packages
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: StegoCore-NuGet
+          path: packages/*.nupkg
+          if-no-files-found: error
+
+      - name: Publish using the repository profiles
+        run: |
+          $applications = @{
+            'StegoRevealer.UI.Desktop' = 'StegoRevealer'
+            'StegoRevealer.CLI' = 'StegoRevealerCLI'
+            'StegoRevelaer.API.Launcher' = 'StegoRevealerAPI'
+          }
+          $output = New-Item -ItemType Directory -Path 'artifacts'
+          foreach ($project in @($applications.Keys) + @('StegoRevealer.StegoCore')) {
+            dotnet publish "$project/$project.csproj" -c Release "-p:PublishProfile=$env:PROFILE"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $source = "$project/bin/Publish/$env:RID"
+            if ($applications.ContainsKey($project)) {
+              $name = $applications[$project] + $env:EXE
+              $items = @(Get-ChildItem -LiteralPath $source -File -Recurse)
+              if ($items.Count -ne 1 -or $items[0].Name -cne $name) {
+                throw "Expected a single executable $name in $source"
+              }
+              Copy-Item -LiteralPath "$source/$name" -Destination $output.FullName
+            } else {
+              foreach ($file in 'StegoRevealer.StegoCore.dll', 'StegoRevealer.StegoCore.DecisionModule.dll') {
+                if (-not (Test-Path -LiteralPath "$source/$file")) { throw "Missing $file" }
+              }
+              Copy-Item -LiteralPath $source -Destination 'artifacts/StegoCore' -Recurse
+            }
+          }
+
+      - name: Set Unix file permissions
+        if: runner.os == 'Linux'
+        shell: bash
+        run: chmod +x artifacts/StegoRevealer{,CLI,API}
+
+      - name: Verify the two command-line entry points
+        run: |
+          foreach ($app in 'StegoRevealerCLI', 'StegoRevealer') {
+            $binary = "./artifacts/$app$env:EXE"
+            $process = Start-Process -FilePath $binary -ArgumentList 'sa', '--chi', 'StegoRevealer.UnitTests/TestData/SA_img2.png' -NoNewWindow -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "$app exited with $($process.ExitCode)" }
+          }
+
+      - name: Preserve Unix file permissions
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          tar -czf StegoRevealer-linux-x64.tar.gz -C artifacts .
+
+      - name: Upload Windows applications and library
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: artifacts/
+          if-no-files-found: error
+
+      - name: Upload Linux applications and library
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: StegoRevealer-linux-x64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
