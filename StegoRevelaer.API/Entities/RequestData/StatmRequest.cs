@@ -21,6 +21,7 @@ public class StatmRequest : BaseAnalysisRequest
     public int SharpnessCalcGuassianKernelSize { get; set; } = 5;
     public double SharpnessCalcGuassianKernelSigma { get; set; } = 1.0;
     public bool SharpnessCalcUseScharrOperator { get; set; } = false;
+    public bool SharpnessCalcIntensity { get; set; } = false;
     public bool SharpnessCalcUseAveragedGrayscale { get; set; } = false;
     public int SharpnessCalcExtremumsNeighborhoodSize { get; set; } = 3;
     public double SharpnessCalcCannyUpThreshold { get; set; } = 0.5;
@@ -29,10 +30,12 @@ public class StatmRequest : BaseAnalysisRequest
     public int BlurCalcFilterSizeK1 { get; set; } = 5;
     public int BlurCalcFilterSizeK2 { get; set; } = 7;
     public bool BlurCalcUseAveragedGrayscale { get; set; } = false;
+    public bool BlurCalcUseJointWindows { get; set; } = true;
 
     public int ContrastCalcWindowCenterSize { get; set; } = 3;
     public int ContrastCalcWindowOuterSize { get; set; } = 9;
     public bool ContrastCalcUseScale { get; set; } = true;
+    public bool ContrastCalcUseJointWindows { get; set; } = true;
     public bool ContrastCalcUseAveragedGrayscale { get; set; } = false;
 
     public EntropyMethods EntropyMethods { get; set; } = EntropyMethods.Shennon | EntropyMethods.Renyi;
@@ -59,15 +62,18 @@ public class StatmRequest : BaseAnalysisRequest
             SharpnessCalcExtremumsNeighborhoodSize = SharpnessCalcExtremumsNeighborhoodSize,
             SharpnessCalcUseAveragedGrayscale = SharpnessCalcUseAveragedGrayscale,
             SharpnessCalcUseScharrOperator = SharpnessCalcUseScharrOperator,
+            SharpnessCalcIntensity = SharpnessCalcIntensity,
             
             BlurCalcFilterSizeK1 = BlurCalcFilterSizeK1,
             BlurCalcFilterSizeK2 = BlurCalcFilterSizeK2,
             BlurCalcUseAveragedGrayscale = BlurCalcUseAveragedGrayscale,
+            BlurCalcUseJointWindows = BlurCalcUseJointWindows,
 
             ContrastCalcUseAveragedGrayscale = ContrastCalcUseAveragedGrayscale,
             ContrastCalcWindowCenterSize = ContrastCalcWindowCenterSize,
             ContrastCalcWindowOuterSize = ContrastCalcWindowOuterSize,
             ContrastCalcUseScale = ContrastCalcUseScale,
+            ContrastCalcUseJointWindows = ContrastCalcUseJointWindows,
 
             EntropyCalcSensitivity = EntropyCalcSensitivity,
             EntropyCalcUseAveragedGrayscale = EntropyCalcUseAveragedGrayscale,

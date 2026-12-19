@@ -15,6 +15,14 @@ namespace StegoRevealer.StegoCore.AnalysisMethods.ChiSquareAnalysis;
 public class ChiSquareAnalyser
 {
     private const string MethodName = "CSA (Chi-Square Attack)";
+    private const int HistogramSize = 256;
+
+    // Т.к. матрица пикселей в ScImage - массив, при вертикальном обходе "скачем" по массиву, читая через длину строки
+    // Для оптимизации - последовательного чтения - читаем хотя бы по 32 подряд идущих пикселя в строке - т.е.
+    // идущих последовательно - даже при вертикальном обходе и заранее прибавляем их частоты к нужным строкам
+    private const int LinesInPart = 32;  // Считаем частоты сразу для нескольких соседних строк или столбцов
+    private const int MaxLinesNum = 4096;  // До 4 МБ на временные гистограммы
+
     private bool _verboseLog = false;
 
     /// <summary>
@@ -85,7 +93,7 @@ public class ChiSquareAnalyser
 
         var channels = Params.Channels.Select(c => (int)c).ToArray();
         int operations = Params.UseSeparateChannelsCalc ? channels.Length : 1;  // Если отдельно по каналам - 3 операции (независимых расчёта), иначе всё в 1 операции
-        int cnumLength = Params.UseSeparateChannelsCalc || Params.UseUnitedCnum ? 256 : channels.Length * 256;  // 768 для трёх каналов, если UseUnitedCnum = false
+        int cnumLength = Params.UseSeparateChannelsCalc || Params.UseUnitedCnum ? HistogramSize : channels.Length * HistogramSize;  // 768 для трёх каналов, если UseUnitedCnum = false
         var cnums = Enumerable.Range(0, operations).Select(_ => new int[cnumLength]).ToArray();  // Счётчики для каждой операции (гистограммы по операциям)
 
         var channelNames = Params.UseSeparateChannelsCalc
@@ -115,6 +123,18 @@ public class ChiSquareAnalyser
         var image = Params.Image.GetScImage();
         long processedPixels = 0;
 
+        // Для общей гистограммы RGB по целым строкам или столбцам можно заранее посчитать частоты каждого блока
+        bool byRows = Params.BlockWidth == image.Width && Params.BlockHeight == 1;
+        bool byColumns = Params.BlockWidth == 1 && Params.BlockHeight == image.Height;
+        bool useRgb = channels.Length == 3 && 
+                      channels[0] == (int)ImgChannel.Red &&
+                      channels[1] == (int)ImgChannel.Green && 
+                      channels[2] == (int)ImgChannel.Blue;
+        bool useLineHistograms = (byRows || byColumns) && useRgb && Params.UseUnitedCnum && !Params.UseSeparateChannelsCalc;
+
+        int linesNum = Math.Min(Params.ImgBlocks.BlocksNum, MaxLinesNum);
+        var lineHistograms = useLineHistograms ? new int[linesNum * HistogramSize] : null;
+
         // Обходим по блокам
         for (int index = 0; index < Params.ImgBlocks.BlocksNum; index++)
         {
@@ -136,23 +156,43 @@ public class ChiSquareAnalyser
                     Array.Fill(histogram, Params.UseIncreasedCnum ? 1 : 0);
 
             // Считаем частоты цветов
-            for (int y = blockCoords.Lt.Y; y <= blockCoords.Rd.Y; y++)
+            if (lineHistograms is not null)
             {
-                var row = image.GetPixelRow(y);
-                for (int x = blockCoords.Lt.X; x <= blockCoords.Rd.X; x++)
+                int line = index % linesNum;
+                if (line == 0)
                 {
-                    var pixel = row[x];
-                    for (int c = 0; c < channels.Length; c++)
+                    if (index > 0)
+                        Array.Clear(lineHistograms);
+
+                    int count = Math.Min(linesNum, Params.ImgBlocks.BlocksNum - index);
+                    CalculateLineHistograms(image, byColumns, index, count, lineHistograms);
+                }
+
+                // Добавляем частоты строго в порядке обхода блоков, т.к. при накоплении каждый результат зависит от предыдущих
+                int offset = line * HistogramSize;
+                for (int i = 0; i < HistogramSize; i++)
+                    cnums[0][i] += lineHistograms[offset + i];
+            }
+            else
+            {
+                for (int y = blockCoords.Lt.Y; y <= blockCoords.Rd.Y; y++)
+                {
+                    var row = image.GetPixelRow(y);
+                    for (int x = blockCoords.Lt.X; x <= blockCoords.Rd.X; x++)
                     {
-                        int histogramIndex = 0;
-                        int valueIndex = pixel[channels[c]];
+                        var pixel = row[x];
+                        for (int c = 0; c < channels.Length; c++)
+                        {
+                            int histogramIndex = 0;
+                            int valueIndex = pixel[channels[c]];
 
-                        if (Params.UseSeparateChannelsCalc)
-                            histogramIndex = c;
-                        else if (!Params.UseUnitedCnum)
-                            valueIndex += c * 256;
+                            if (Params.UseSeparateChannelsCalc)
+                                histogramIndex = c;
+                            else if (!Params.UseUnitedCnum)
+                                valueIndex += c * HistogramSize;
 
-                        cnums[histogramIndex][valueIndex]++;
+                            cnums[histogramIndex][valueIndex]++;
+                        }
                     }
                 }
             }
@@ -285,6 +325,42 @@ public class ChiSquareAnalyser
                 }
             });
         }
+    }
+
+    // Для вертикального обхода берём полосу столбцов и проходим её по строкам
+    // Так соседние пиксели читаются подряд, а частоты каждого столбца записываются в свою гистограмму
+    private static void CalculateLineHistograms(ScImage image, bool byColumns, int firstLine, int linesNum, int[] histograms)
+    {
+        int partsNum = (linesNum + LinesInPart - 1) / LinesInPart;
+
+        AnalysisParallel.For(0, partsNum, part =>
+        {
+            int start = firstLine + part * LinesInPart;
+            int end = Math.Min(start + LinesInPart, firstLine + linesNum);
+
+            int startY = byColumns ? 0 : start;
+            int endY = byColumns ? image.Height : end;
+            int startX = byColumns ? start : 0;
+            int endX = byColumns ? end : image.Width;
+
+            for (int y = startY; y < endY; y++)
+            {
+                if (y % 32 == 0)
+                    AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+                var row = image.GetPixelRow(y);
+                for (int x = startX; x < endX; x++)
+                {
+                    int line = byColumns ? x : y;
+                    int offset = (line - firstLine) * HistogramSize;
+                    var pixel = row[x];
+
+                    histograms[offset + pixel.Red]++;
+                    histograms[offset + pixel.Green]++;
+                    histograms[offset + pixel.Blue]++;
+                }
+            }
+        });
     }
 
     // Раскрашивание пикселя для визуализации

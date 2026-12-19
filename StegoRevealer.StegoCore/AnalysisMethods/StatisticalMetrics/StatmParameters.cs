@@ -52,6 +52,9 @@ public class StatmParameters
     /// <summary>Использовать ли оператор Щарра вместо оригинального оператора Собеля</summary>
     public bool SharpnessCalcUseScharrOperator { get; set; } = false;
 
+    /// <summary>Вычислять ли байтовую матрицу силы градиента (Intensity) при выделении границ методом Канни</summary>
+    public bool SharpnessCalcIntensity { get; set; } = false;
+
     /// <summary>Использовать ли усреднение для вычисления grayscale байта (если false, будет использован BT-709 (HDTV))</summary>
     public bool SharpnessCalcUseAveragedGrayscale { get; set; } = false;  // https://onlinejpgtools.com/convert-jpg-to-grayscale
 
@@ -76,6 +79,9 @@ public class StatmParameters
     /// <summary>Использовать ли усреднение для вычисления grayscale байта (если false, будет использован BT-709 (HDTV))</summary>
     public bool BlurCalcUseAveragedGrayscale { get; set; } = false;  // https://onlinejpgtools.com/convert-jpg-to-grayscale
 
+    /// <summary>Вычислять ли средние яркости в обоих окнах за один обход изображения</summary>
+    public bool BlurCalcUseJointWindows { get; set; } = true;
+
 
     // Параметры подсчёта контраста
 
@@ -94,6 +100,9 @@ public class StatmParameters
     /// (однако он не демонстрирует рост констрастности при росте значения).<br/>
     /// </summary>
     public bool ContrastCalcUseScale { get; set; } = true;
+
+    /// <summary>Вычислять ли суммы яркостей центра и внешнего квадрата за один обход изображения</summary>
+    public bool ContrastCalcUseJointWindows { get; set; } = true;
 
     /// <summary>Использовать ли усреднение для вычисления grayscale байта (если false, будет использован BT-709 (HDTV))</summary>
     public bool ContrastCalcUseAveragedGrayscale { get; set; } = false;  // https://onlinejpgtools.com/convert-jpg-to-grayscale
@@ -132,6 +141,7 @@ public class StatmParameters
             SharpnessCalcGuassianKernelSize == other.SharpnessCalcGuassianKernelSize &&
             SharpnessCalcGuassianKernelSigma == other.SharpnessCalcGuassianKernelSigma &&
             SharpnessCalcUseScharrOperator == other.SharpnessCalcUseScharrOperator &&
+            SharpnessCalcIntensity == other.SharpnessCalcIntensity &&
             SharpnessCalcUseAveragedGrayscale == other.SharpnessCalcUseAveragedGrayscale &&
             SharpnessCalcExtremumsNeighborhoodSize == other.SharpnessCalcExtremumsNeighborhoodSize &&
             SharpnessCalcCannyUpThreshold == other.SharpnessCalcCannyUpThreshold &&
@@ -139,9 +149,11 @@ public class StatmParameters
             BlurCalcFilterSizeK1 == other.BlurCalcFilterSizeK1 &&
             BlurCalcFilterSizeK2 == other.BlurCalcFilterSizeK2 &&
             BlurCalcUseAveragedGrayscale == other.BlurCalcUseAveragedGrayscale &&
+            BlurCalcUseJointWindows == other.BlurCalcUseJointWindows &&
             ContrastCalcWindowCenterSize == other.ContrastCalcWindowCenterSize &&
             ContrastCalcWindowOuterSize == other.ContrastCalcWindowOuterSize &&
             ContrastCalcUseScale == other.ContrastCalcUseScale &&
+            ContrastCalcUseJointWindows == other.ContrastCalcUseJointWindows &&
             ContrastCalcUseAveragedGrayscale == other.ContrastCalcUseAveragedGrayscale &&
             EntropyMethods == other.EntropyMethods &&
             EntropyCalcSensitivity == other.EntropyCalcSensitivity &&

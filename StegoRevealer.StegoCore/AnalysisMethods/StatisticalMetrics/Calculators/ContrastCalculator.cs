@@ -1,5 +1,5 @@
-﻿using MathNet.Numerics.Distributions;
-using StegoRevealer.StegoCore.CommonLib;
+﻿using StegoRevealer.StegoCore.CommonLib;
+using StegoRevealer.StegoCore.ScMath;
 
 namespace StegoRevealer.StegoCore.AnalysisMethods.StatisticalMetrics.Calculators;
 
@@ -41,50 +41,117 @@ public class ContrastCalculator
         var gimar = PixelsTools.ToGrayscale(_params.Image.ImgArray, _params.ContrastCalcUseAveragedGrayscale);
 
         // Оценки локального контраста по формуле Гордона
-        var localContrasts = CalculateLocalContrasts(gimar, centerSize, outerSize);
+        double[] filteredData;
+        int count;
+        double maximum;
 
-        // Предварительная обработка данных
-        // Убедимся, что все значения данных строго положительны,
-        // так как распределение Вейбулла определено только для x > 0
-        var filteredData = PreparePositiveData(localContrasts);
+        if (_params.ContrastCalcUseJointWindows)
+        {
+            (filteredData, count, maximum) = CalculatePositiveLocalContrasts(gimar, centerSize, outerSize);
+
+            // Распределение Вейбулла определено только для x > 0.
+            // Для оптимизации отбор положительных значений и поиск максимума перенесены
+            // в расчёт локальных контрастов (CalculatePositiveLocalContrasts)
+            // var filteredData = PreparePositiveData(localContrasts);
+            // double maximum = filteredData.Max();
+        }
+        else
+        {
+            var localContrasts = CalculateLocalContrasts(gimar, centerSize, outerSize);
+            filteredData = PreparePositiveData(localContrasts);
+            count = filteredData.Length;
+            maximum = count > 0 ? filteredData.Max() : 0;
+        }
 
         // Если все локальные контрасты нулевые, в режиме Scale возвращаем нулевой контраст
         // (параметр формы у такой выборки определить невозможно)
-        if (filteredData.Length == 0)
+        if (count == 0)
             return _params.ContrastCalcUseScale ? 0.0 : double.NaN;
 
-        if (filteredData.Length < 2 || filteredData.All(value => value == filteredData[0]))
+        if (count < 2 || !filteredData.AsSpan(0, count).ContainsAnyExcept(filteredData[0]))
             return double.NaN;  // Для недостаточной или одинаковой выборки конечная оценка не определяется.
 
-        // Нормировка на максимум улучшает устойчивость вычисления в Weibull.Estimate
-        double maximum = filteredData.Max();
-        for (int i = 0; i < filteredData.Length; i++)
-            filteredData[i] /= maximum;
-
-        // Оценка обоих параметров распределения, затем выбираем нужный для результата
+        var distribution = WeibullEstimator.Estimate(filteredData, count, maximum);
         AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
-        try
-        {
-            var distribution = Weibull.Estimate(filteredData);  // Т.е. синхронный, не принимает токен, проверяется до и после
-            AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
 
-            double result = distribution.Shape;
-            if (_params.ContrastCalcUseScale)
-            {
-                double originalScale = distribution.Scale * maximum;
-                result = originalScale * ScaleMultiplier;
-            }
-
-            return double.IsFinite(result) ? result : double.NaN;
-        }
-        catch (ArgumentException)
+        double result = distribution.Shape;
+        if (_params.ContrastCalcUseScale)
         {
-            AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
-            return double.NaN;
+            double originalScale = distribution.Scale * maximum;
+            result = originalScale * ScaleMultiplier;
         }
+
+        return double.IsFinite(result) ? result : double.NaN;
     }
 
-    // Локальный контраст: абсолютная разность средних яркостей центра и окружения, делённая на их сумму
+    // Локальный контраст - абсолютная разность средних яркостей центра и окружения, делённая на их сумму
+    private static double CalculateLocalContrast(long centerSum, long outerSum, long centerCount, long outerCount)
+    {
+        if (outerCount == 0)
+            return 0;  // После обрезки окна окружения может не остаться
+
+        // Внешний квадрат включает центр. Для средней яркости окружения исключаем его
+        double p = (double)centerSum / centerCount;
+        double a = (double)(outerSum - centerSum) / outerCount;
+
+        return p + a > 0 ? Math.Abs(p - a) / (p + a) : 0;
+    }
+
+    private static (double[] Values, int Count, double Maximum) CalculatePositiveLocalContrasts(
+        byte[,] source, int centerSize, int outerSize)
+    {
+        int height = source.GetLength(0);
+        int width = source.GetLength(1);
+        int centerRadius = centerSize / 2;
+        int outerRadius = outerSize / 2;
+
+        var values = GC.AllocateUninitializedArray<double>(height * width);
+        var counts = new int[height];
+        var maxima = new double[height];
+
+        PixelNeighborhoodTools.DoOnTwoSums(source, centerRadius, outerRadius, (y, centerSums, outerSums) =>
+        {
+            // Для каждой строки свой участок массива, т.к. строки обрабатываются параллельно
+            int start = y * width;
+            int count = 0;
+            double maximum = 0;
+            for (int x = 0; x < width; x++)
+            {
+                long centerCount = PixelNeighborhoodTools.GetPixelsNum(y, x, height, width, centerRadius);
+                long outerCount = PixelNeighborhoodTools.GetPixelsNum(y, x, height, width, outerRadius) - centerCount;
+
+                double contrast = CalculateLocalContrast(centerSums[x], outerSums[x], centerCount, outerCount);
+                if (contrast > 0)
+                {
+                    values[start + count] = contrast;
+                    
+                    count++;
+                    if (contrast > maximum)
+                        maximum = contrast;
+                }
+            }
+
+            counts[y] = count;
+            maxima[y] = maximum;
+        });
+
+        // Убираем пропуски между строками, сохраняя исходный порядок значений в выборке
+        int totalCount = 0;
+        for (int y = 0; y < height; y++)
+        {
+            if (y % 32 == 0)
+                AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+            int start = y * width;
+            if (start != totalCount && counts[y] > 0)
+                Array.Copy(values, start, values, totalCount, counts[y]);
+
+            totalCount += counts[y];
+        }
+
+        return (values, totalCount, maxima.Max());
+    }
+
     private static double[,] CalculateLocalContrasts(byte[,] source, int centerSize, int outerSize)
     {
         int height = source.GetLength(0);
@@ -110,15 +177,7 @@ public class ContrastCalculator
                 long centerCount = PixelNeighborhoodTools.GetPixelsNum(y, x, height, width, centerRadius);
                 long outerCount = PixelNeighborhoodTools.GetPixelsNum(y, x, height, width, outerRadius) - centerCount;
 
-                if (outerCount == 0)
-                    continue;  // После обрезки окна окружения может не остаться
-
-                // Средние яркости вычисляем без усечения дробной части
-                double p = (double)centerSums[y, x] / centerCount;
-                double a = (double)(sums[x] - centerSums[y, x]) / outerCount;
-
-                if (p + a > 0)
-                    localContrasts[y, x] = Math.Abs(p - a) / (p + a);
+                localContrasts[y, x] = CalculateLocalContrast(centerSums[y, x], sums[x], centerCount, outerCount);
             }
         });
 
