@@ -2,7 +2,6 @@
 using Avalonia.Threading;
 using System.Collections.Generic;
 using Avalonia.Controls;
-using Avalonia.Media;
 using StegoRevealer.Common;
 using StegoRevealer.UI.Tools;
 using StegoRevealer.UI.ViewModels;
@@ -14,14 +13,8 @@ public partial class MainWindow : Window
     private MainWindowViewModel _vm = null!;
     private List<Button> _headerButtons = null!;
 
-    private SolidColorBrush _selectedBtnBackgroundBrush;
-    private SolidColorBrush _unselectedBtnBackgroundBrush;
-
     public MainWindow()
     {
-        _selectedBtnBackgroundBrush = CommonTools.GetBrush("SrDarkMiddle");
-        _unselectedBtnBackgroundBrush = CommonTools.GetBrush("SrDark");
-
         InitializeComponent();
         this.Loaded += MainWindow_Loaded;
         this.Closing += MainWindow_Closing;
@@ -49,6 +42,7 @@ public partial class MainWindow : Window
         if (_closing)  // Если уже запустили действия закрытия - игнорируем
             return;
         _closing = true;
+        IsEnabled = false;
 
         try
         {
@@ -74,8 +68,7 @@ public partial class MainWindow : Window
     private void UpdateHeaderBtnSelection(Button selectedBtn)
     {
         foreach (var btn in _headerButtons)
-            btn.Background = _unselectedBtnBackgroundBrush;
-        selectedBtn.Background = _selectedBtnBackgroundBrush;
+            btn.Classes.Set("selected", btn == selectedBtn);
     }
 
     private void AnalyzerBtn_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

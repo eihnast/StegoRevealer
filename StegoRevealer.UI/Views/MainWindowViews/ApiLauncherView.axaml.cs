@@ -42,8 +42,6 @@ public partial class ApiLauncherView : UserControl
 
         try
         {
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Render);
-
             if (_vm.IsApiLaunched)
                 await _vm.StopApi();
             else

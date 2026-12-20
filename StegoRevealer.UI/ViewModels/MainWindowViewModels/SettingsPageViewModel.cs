@@ -1,9 +1,9 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using System.Reactive;
-using System.Reflection;
 using ReactiveUI;
 using StegoRevealer.Common;
+using StegoRevealer.Common.Entities.AppConfig;
 using StegoRevealer.UI.Tools;
 using StegoRevealer.UI.Tools.MvvmTools;
 using StegoRevealer.UI.ViewModels.BaseViewModels;
@@ -21,6 +21,21 @@ public class SettingsPageViewModel : MainWindowViewModelBaseChild
             Configurator.Settings.IsLoggingEnabled = value;
             Configurator.SaveConfig();
             this.RaiseAndSetIfChanged(ref _settingLoggingEnabled, value);
+        }
+    }
+
+    public int SelectedThemeIndex
+    {
+        get => (int)Configurator.Settings.Theme;
+        set
+        {
+            if (value < 0 || value == SelectedThemeIndex)
+                return;
+
+            Configurator.Settings.Theme = (AppTheme)value;
+            (App.Current as App)?.ApplyTheme();
+            Configurator.SaveConfig();
+            this.RaisePropertyChanged();
         }
     }
 

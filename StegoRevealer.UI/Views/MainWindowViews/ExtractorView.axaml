@@ -18,61 +18,32 @@
 	<Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
 		<!-- Внутренняя сетка -->
 		<Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="15"
-			  ColumnDefinitions="*,20,*" RowDefinitions="*,80">
+			  ColumnDefinitions="*,20,*" RowDefinitions="*,56">
 
 			<!-- Левая панель выбора изображения -->
 			<Grid Grid.Column="0" Grid.Row="0" VerticalAlignment="Top">
 				<Grid.RowDefinitions>
-					<RowDefinition Height="*" MinHeight="40"/>
-					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto" MinHeight="32"/>
+					<RowDefinition Height="*"/>
 					<RowDefinition Height="Auto"/>
 				</Grid.RowDefinitions>
 
 				<DockPanel Grid.Row="0" HorizontalAlignment="Stretch" LastChildFill="True">
 					<Button Name="LoadImageButton" Content="{Binding L[Common.ChooseImage]}"
 							DockPanel.Dock="Left"
-							Height="40" Padding="15 0" Margin="0"
-							VerticalAlignment="Top" HorizontalAlignment="Stretch"
-							HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+							Classes="ChooseImageBtn"
 							Click="LoadImageButton_Click"/>
-					<TextBox Name="ImagePathLabel" Text="{Binding Path=ImagePath}"
-							 DockPanel.Dock="Left" HorizontalContentAlignment="Stretch"
-							 Classes="ImagePathTb" IsEnabled="False"
-							 HorizontalAlignment="Stretch"
-							 ToolTip.Placement="Bottom" ToolTip.ShowOnDisabled="{Binding Path=HasLoadedImage}">
-						<ToolTip.Tip>
-							<StackPanel>
-								<TextBlock FontSize="15" Text="{Binding Path=ImagePath}"/>
-							</StackPanel>
-						</ToolTip.Tip>
-					</TextBox>
+					<Grid DockPanel.Dock="Left">
+						<TextBlock Classes="FilePath" Text="{Binding L[Common.ImageNotSelected]}" IsVisible="{Binding !HasLoadedImage}"/>
+						<TextBlock Name="ImagePathLabel" Classes="FilePath" Text="{Binding ImagePath}"
+								   IsVisible="{Binding HasLoadedImage}" ToolTip.Tip="{Binding ImagePath}" ToolTip.Placement="Bottom"/>
+					</Grid>
 				</DockPanel>
 				<Image Name="ImagePreview" Grid.Row="1" Source="{Binding Path=DrawnImageSource}"
-					   Margin="10"
-					   MaxWidth="{Binding Path=ImagePreviewMaxWidth}"
-					   MaxHeight="{Binding Path=ImagePreviewMaxHeight}"/>
-				<DockPanel Grid.Row="2" HorizontalAlignment="Center" IsVisible="{Binding Path=HasLoadedImage}">
-					<TextBox Text="{Binding L[Common.Image.Width], StringFormat='{}{0}:'}"
-							 DockPanel.Dock="Left" HorizontalContentAlignment="Stretch"
-							 Classes="ImagePathTb" IsEnabled="False"
-							 FontStyle="Normal"
-							 HorizontalAlignment="Stretch"/>
-					<TextBox Name="ImageWidthValue" Text="{Binding Path=CurrentImageWidth}"
-							 DockPanel.Dock="Left" HorizontalContentAlignment="Stretch"
-							 Classes="ImagePathTb" IsEnabled="False"
-							 FontStyle="Normal"
-							 HorizontalAlignment="Stretch"/>
-					<TextBox Text="{Binding L[Common.Image.Height], StringFormat='{}{0}:'}" Margin="30 0 0 0"
-							 DockPanel.Dock="Left" HorizontalContentAlignment="Stretch"
-							 Classes="ImagePathTb" IsEnabled="False"
-							 FontStyle="Normal"
-							 HorizontalAlignment="Stretch"/>
-					<TextBox Name="ImageHeightValue" Text="{Binding Path=CurrentImageHeight}"
-							 DockPanel.Dock="Left" HorizontalContentAlignment="Stretch"
-							 Classes="ImagePathTb" IsEnabled="False"
-							 FontStyle="Normal"
-							 HorizontalAlignment="Stretch"/>
-				</DockPanel>
+					   Margin="0 8" Stretch="Uniform"/>
+				<ContentControl Grid.Row="2" Content="{Binding}" IsVisible="{Binding Path=HasLoadedImage}"
+								ContentTemplate="{StaticResource ImageInfoTemplate}"
+								HorizontalContentAlignment="Center" Margin="0 0 0 5"/>
 			</Grid>
 			<!-- / Левая панель выбора изображения -->
 
@@ -83,37 +54,30 @@
 
 				<!-- Экспандер выбора параметров извлечения -->
 				<Expander Name="ParamsExpander" Header="{Binding L[ExtractorTab.ExtractionParams]}"
-						  Classes="RightPanelParamsExpander"
+						  Classes="RightPanelExpander" Classes.locked="{Binding !HasResults}"
 						  IsExpanded="{Binding Path=IsParamsOpened}"
 						  Expanded="ParamsExpander_Expanded"
-						  Collapsed="ParamsExpander_Collapsed"
 						  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
 						  VerticalContentAlignment="Stretch"
 						  RelativePanel.AlignTopWithPanel="True"
 						  RelativePanel.AlignRightWithPanel="True"
 						  RelativePanel.AlignLeftWithPanel="True"
 						  IsEnabled="True">
-					<Grid ColumnDefinitions="*" RowDefinitions="50,*">
+					<Grid ColumnDefinitions="*" RowDefinitions="Auto,*">
 
 						<Label Content="{Binding L[ExtractorTab.ExtractionParamsAndMethod]}"
-							   FontFamily="Arial" FontWeight="Bold" FontSize="18"
-							   Foreground="#FFECECEC"
-							   Grid.Column="0" Grid.Row="0"
-							   Padding="0" Margin="5"
-							   VerticalAlignment="Center" HorizontalAlignment="Center"
-							   Background="{x:Null}" BorderBrush="{x:Null}"/>
+							   Grid.Column="0" Grid.Row="0" Classes="ParamsTitle"/>
 
 						<!-- Сетка параметров для выбора -->
 						<Grid Name="ParamsGrid" IsEnabled="{Binding Path=HasLoadedImage}"
 							  Grid.Column="0" Grid.Row="1"
-							  Margin="0 10 0 10"
+							  Margin="0 0 0 4"
 							  ColumnDefinitions="*" RowDefinitions="Auto,Auto,*">
 
 							<!-- Выбор метода -->
 							<StackPanel Name="MethodChoice" Orientation="Horizontal"
 										Grid.Column="0" Grid.Row="0"
-										Margin="0 0 0 0" Height="40" 
-										HorizontalAlignment="Center">
+										Margin="0 0 0 0" HorizontalAlignment="Left">
 								<ToggleButton Name="MethodChoice_Lsb" Content="{Binding L[ExtractorTab.LsbHided]}"
 											  Classes="SelectorToggleButton"
 											  IsChecked="{Binding Path=MethodLsbSelected}" IsCheckedChanged="MethodChoice_Lsb_IsCheckedChanged"/>
@@ -126,8 +90,7 @@
 							<!-- Выбор последовательный/псевдослучайный -->
 							<StackPanel Name="HidewayChoice" Orientation="Horizontal"
 										Grid.Column="0" Grid.Row="1"
-										Margin="0 15 0 0" Height="40"
-										HorizontalAlignment="Center">
+										Margin="0 5 0 0" HorizontalAlignment="Left">
 								<ToggleButton Name="HidewayChoice_Linear" Content="{Binding L[ExtractorTab.HidingLinear]}"
 											  Classes="SelectorToggleButton"
 											  IsChecked="{Binding Path=LinearModeSelected}" IsCheckedChanged="HidewayChoice_Linear_IsCheckedChanged"/>
@@ -139,22 +102,23 @@
 
 							<!-- Параметры для метода НЗБ -->
 							<Grid Name="LsbParamsGrid" IsVisible="{Binding Path=MethodLsbSelected}"
-								  ColumnDefinitions="*,2*,3*,40,*" RowDefinitions="40,40,40"
-								  Grid.Column="0" Grid.Row="2" Margin="0 15 0 0">
+								  Classes="MethodParams" HorizontalAlignment="Left"
+							  ColumnDefinitions="Auto,176,36" RowDefinitions="34,34,34"
+								  Grid.Column="0" Grid.Row="2" Margin="0 5 0 0">
 
 								<Label Content="{Binding L[ExtractorTab.RandomKey]}"
 									   Classes="ExtractorParamsLabel"
-									   Grid.Row="0" Grid.Column="1"/>
+									   Grid.Row="0" Grid.Column="0"/>
 								<Label Content="{Binding L[ExtractorTab.StartIndex]}"
 									   Classes="ExtractorParamsLabel"
-									   Grid.Row="1" Grid.Column="1"/>
+									   Grid.Row="1" Grid.Column="0"/>
 								<Label Content="{Binding L[ExtractorTab.ByteLength]}"
 									   Classes="ExtractorParamsLabel"
-									   Grid.Row="2" Grid.Column="1"/>
+									   Grid.Row="2" Grid.Column="0"/>
 
 								<TextBox Name="LsbParamsGrid_RandomSeed"
 										 Classes="ExtractorParamsTextBox"
-										 Grid.Row="0" Grid.Column="2"
+										 Grid.Row="0" Grid.Column="1"
                                          Text="{Binding Path=LsbRandomSeedValue}"
 										 IsEnabled="{Binding Path=LsbRandomSeedSelected}"
 										 KeyDown="FilterForPositiveInteger_KeyDown"
@@ -162,7 +126,7 @@
 										 PastingFromClipboard="FilterForPositiveInteger_PastingFromClipboard"/>
 								<TextBox Name="LsbParamsGrid_StartIndex"
 										 Classes="ExtractorParamsTextBox"
-										 Grid.Row="1" Grid.Column="2"
+										 Grid.Row="1" Grid.Column="1"
                                          Text="{Binding Path=LsbStartIndexValue}"
 										 IsEnabled="{Binding Path=LsbStartIndexSelected}"
 										 KeyDown="FilterForPositiveInteger_KeyDown"
@@ -170,7 +134,7 @@
 										 PastingFromClipboard="FilterForPositiveInteger_PastingFromClipboard"/>
 								<TextBox Name="LsbParamsGrid_ByteLength"
 										 Classes="ExtractorParamsTextBox"
-										 Grid.Row="2" Grid.Column="2"
+										 Grid.Row="2" Grid.Column="1"
                                          Text="{Binding Path=LsbByteLengthValue}"
 										 IsEnabled="{Binding Path=LsbByteLengthSelected}"
 										 KeyDown="FilterForPositiveInteger_KeyDown"
@@ -178,15 +142,15 @@
 										 PastingFromClipboard="FilterForPositiveInteger_PastingFromClipboard"/>
 
 								<CheckBox Name="LsbParamsGrid_RandomSeedCheckBox"
-										  Grid.Row="0" Grid.Column="3"
+										  Grid.Row="0" Grid.Column="2"
 										  IsChecked="{Binding Path=LsbRandomSeedSelected}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
 								<CheckBox Name="LsbParamsGrid_StartIndexCheckBox"
-										  Grid.Row="1" Grid.Column="3"
+										  Grid.Row="1" Grid.Column="2"
 										  IsChecked="{Binding Path=LsbStartIndexSelected}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
 								<CheckBox Name="LsbParamsGrid_ByteLengthCheckBox"
-										  Grid.Row="2" Grid.Column="3"
+										  Grid.Row="2" Grid.Column="2"
 										  IsChecked="{Binding Path=LsbByteLengthSelected}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
 							</Grid>
@@ -194,61 +158,60 @@
 
 							<!-- Параметры для метода Коха-Жао -->
 							<Grid Name="KzhParamsGrid" IsVisible="{Binding Path=MethodKzSelected}"
-								  ColumnDefinitions="*,2*,3*,40,*" RowDefinitions="40,40"
-								  Grid.Column="0" Grid.Row="2" Margin="0 15 0 0">
+								  Classes="MethodParams" HorizontalAlignment="Left"
+							  ColumnDefinitions="Auto,176,36" RowDefinitions="34,34"
+								  Grid.Column="0" Grid.Row="2" Margin="0 5 0 0">
 
 								<Label Content="{Binding L[ExtractorTab.RandomKey]}"
 									   Classes="ExtractorParamsLabel"
-									   Grid.Row="0" Grid.Column="1"/>
+									   Grid.Row="0" Grid.Column="0"/>
 								<Label Content="{Binding L[ExtractorTab.BlocksIndexes]}"
 									   Classes="ExtractorParamsLabel"
-									   Grid.Row="1" Grid.Column="1"/>
+									   Grid.Row="1" Grid.Column="0"/>
 								<!--<Label Content="{Binding L[ExtractorTab.Threshold]}"
 									   Classes="ExtractorParamsLabel"
-									   Grid.Row="2" Grid.Column="1"/>-->
+									   Grid.Row="2" Grid.Column="0"/>-->
 
 								<TextBox Name="KzhParamsGrid_RandomSeed"
 										 Classes="ExtractorParamsTextBox"
-										 Grid.Row="0" Grid.Column="2"
+										 Grid.Row="0" Grid.Column="1"
                                          Text="{Binding Path=KzRandomSeedValue}"
 										 IsEnabled="{Binding Path=KzRandomSeedSelected}"
 										 KeyDown="FilterForPositiveInteger_KeyDown"
 										 TextInput="FilterForPositiveInteger_TextInput"
 										 PastingFromClipboard="FilterForPositiveInteger_PastingFromClipboard"/>
-								<StackPanel Orientation="Horizontal"
-											Grid.Row="1" Grid.Column="2"
-											HorizontalAlignment="Stretch">
-									<TextBox Name="KzhParamsGrid_IndexFirst"
+								<Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,*">
+									<TextBox Name="KzhParamsGrid_IndexFirst" Grid.Column="0"
 											 Classes="ExtractorParamsTextBox"
 											 Text="{Binding Path=KzIndexFirstValue}"
 											 IsEnabled="{Binding Path=KzIndexesSelected}"
 											 KeyDown="FilterForPositiveInteger_KeyDown"
 											 TextInput="FilterForPositiveInteger_TextInput"
 											 PastingFromClipboard="FilterForPositiveInteger_PastingFromClipboard"/>
-									<TextBox Name="KzhParamsGrid_IndexSecond"
+									<TextBox Name="KzhParamsGrid_IndexSecond" Grid.Column="1"
 											 Classes="ExtractorParamsTextBox"
 											 Text="{Binding Path=KzIndexSecondValue}"
 											 IsEnabled="{Binding Path=KzIndexesSelected}"
 											 KeyDown="FilterForPositiveInteger_KeyDown"
 											 TextInput="FilterForPositiveInteger_TextInput"
 											 PastingFromClipboard="FilterForPositiveInteger_PastingFromClipboard"/>
-								</StackPanel>
+								</Grid>
 								<!--<TextBox Name="KzhParamsGrid_Threshold"
 										 Classes="ExtractorParamsTextBox"
-										 Grid.Row="2" Grid.Column="2"
+										 Grid.Row="2" Grid.Column="1"
                                          Text="{Binding Path=KzThresholdValue}"
 										 IsEnabled="{Binding Path=KzThresholdSelected}"/>-->
 								
 								<CheckBox Name="KzhParamsGrid_RandomSeedCheckBox"
-										  Grid.Row="0" Grid.Column="3"
+										  Grid.Row="0" Grid.Column="2"
 										  IsChecked="{Binding Path=KzRandomSeedSelected}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
 								<CheckBox Name="KzhParamsGrid_IndexesCheckBox"
-										  Grid.Row="1" Grid.Column="3"
+										  Grid.Row="1" Grid.Column="2"
 										  IsChecked="{Binding Path=KzIndexesSelected}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
 								<!--<CheckBox Name="KzhParamsGrid_ThresholdCheckBox"
-										  Grid.Row="2" Grid.Column="3"
+										  Grid.Row="2" Grid.Column="2"
 										  IsChecked="{Binding Path=KzThresholdSelected}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>-->
 							</Grid>
@@ -266,7 +229,7 @@
 						   RelativePanel.AlignLeftWithPanel="True"/>
 
 				<!-- Экспандер результатов -->
-				<Expander Name="ResultsExpander" Header="{Binding L[ExtractorTab.ResultsExpander]}"
+				<Expander Name="ResultsExpander" Classes="RightPanelExpander" Header="{Binding L[ExtractorTab.ResultsExpander]}"
 						  IsExpanded="{Binding Path=!IsParamsOpened}"
 						  Expanded="ResultsExpander_Expanded"
 						  Collapsed="ResultsExpander_Collapsed"
@@ -288,11 +251,11 @@
 											HorizontalAlignment="Center">
 									<Button Name="OpenExtractedText" Content="{Binding L[Common.OpenInEditor]}"
 											Padding="10 10 10 10" Margin="0 0 3 0"
-											Background="{StaticResource SrDarkLight}"
+											Background="{DynamicResource SrButton}"
 											Click="OpenExtractedText_Click"/>
 									<Button Name="SaveExtractedText" Content="{Binding L[Common.SaveToFile]}"
 											Padding="10 10 10 10" Margin="3 0 0 0"
-											Background="{StaticResource SrDarkLight}"
+											Background="{DynamicResource SrButton}"
 											Click="SaveExtractedText_Click"/>
 								</StackPanel>
 							</StackPanel>
@@ -322,14 +285,14 @@
 								 Classes="ExtractedText"
 								 DockPanel.Dock="Top" VerticalAlignment="Stretch"
 								 FontSize="12" EnableSanitization="True"
-								 Background="{StaticResource SrDarkMiddle}" ContentBackground="{StaticResource SrDark}"
+								 Background="{DynamicResource SrBorder}" ContentBackground="{DynamicResource SrBackground}"
 								 IsEnabled="{Binding Path=HasResults}"
 								 MinHeight="300" />-->
 						<cmp:HugeTextBox Name="ExtractedMessage"
 								 Classes="ExtractedText" IsReadOnly="True"
 								 DockPanel.Dock="Top" VerticalAlignment="Stretch"
 								 FontSize="12" SanitizationMode="Safe" TextWrapping="Wrap"
-								 Background="{StaticResource SrDarkMiddle}" ContentBackground="{StaticResource SrDark}"
+								 Background="{DynamicResource SrBorder}" ContentBackground="{DynamicResource SrBackground}"
 								 IsEnabled="{Binding Path=HasResults}"
 								 MinHeight="300" />
 						<!--<ae:TextEditor Name="ExtractedMessage" Text=""
@@ -355,11 +318,8 @@
 			<!-- / Правая панель выбора параметров извлечения и результатов -->
 
 			<Button Name="StartExtraction" Content="{Binding L[Common.Start]}"
-					FontSize="24" FontWeight="Bold"
+					Classes="StartBtn"
 					Grid.Column="0" Grid.Row="1" Grid.ColumnSpan="3"
-					MinHeight="50" Padding="100 15" Margin="0 15 0 0"
-					HorizontalAlignment="Center"
-					HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
 					Click="StartExtraction_Click" IsEnabled="{Binding Path=HasLoadedImage}"/>
 		</Grid>
 		<!-- / Внутренняя сетка -->
@@ -369,8 +329,8 @@
 				HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
 			<Grid>
 				<ProgressBar IsIndeterminate="True" Width="400" Height="40"
-							 Background="{StaticResource ResourceKey=SrDarkLight}" Foreground="{StaticResource ResourceKey=SrDark}"
-							 BorderBrush="#000000" BorderThickness="1"
+							 Background="{DynamicResource SrButton}" Foreground="{DynamicResource SrBackground}"
+							 BorderBrush="{DynamicResource SrBorder}" BorderThickness="1"
 							 HorizontalAlignment="Center" VerticalAlignment="Center"/>
 			</Grid>
 		</Border>

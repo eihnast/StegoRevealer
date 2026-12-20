@@ -4,7 +4,7 @@ public static class Constants
 {
     public static class ResultsNames
     {
-        public static string HidingDecisionDetection => "Встраивание в НЗБ по методике комплексного стегоанализа";
+        public static string HidingDecisionDetection => "Встраивание в НЗБ по SR-CA (комплексный стегоанализ)";
         public static string ChiSqrValue => "Оценка заполненности по методу Chi-Square Attack";
         public static string RsValue => "Оценка заполненности по методу RS";
         public static string SpaValue => "Оценка заполненности по методу SPA";

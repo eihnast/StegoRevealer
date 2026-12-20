@@ -4,18 +4,18 @@ using Avalonia.Media;
 using SkiaSharp;
 using StegoRevealer.UI.Tools;
 using System;
+using static StegoRevealer.UI.ViewModels.AdditionalInfoWindowViewModels.JointDecisionInfoViewModel;
 
 namespace StegoRevealer.UI.Components;
 
 public class RsCsaGraph : Control
 {
-    private static SolidColorBrush BackgroundBrush = CommonTools.GetBrush("SrDark");
-
     private double? _rsValue = null;
     private double? _csaValue = null;
 
     public RsCsaGraph()
     {
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
         HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch;
     }
@@ -81,9 +81,12 @@ public class RsCsaGraph : Control
             return;
 
         var canvas = skSurface.Canvas;
-        canvas.Clear(CommonTools.MapToSkiaColor(BackgroundBrush.Color));
+        canvas.Clear(SKColors.Transparent);
+        var textColor = CommonTools.MapToSkiaColor(CommonTools.GetBrush("SrSecondaryText").Color);
+        var graphBackground = CommonTools.MapToSkiaColor(CommonTools.GetBrush("SrJointBackground").Color);
+        var emptyZoneColor = CommonTools.MapToSkiaColor(CommonTools.GetBrush("SrJointEmpty").Color);
 
-        float margin = 30;
+        float margin = 40;
         float plotWidth = (float)width - 2 * margin;
         float plotHeight = (float)height - 2 * margin;
 
@@ -163,19 +166,18 @@ public class RsCsaGraph : Control
 
         // Заливка схемы
         var o0 = new SKPoint[] { new SKPoint(MapX(0), MapY(0)), new SKPoint(MapX(100), MapY(0)), new SKPoint(MapX(100), MapY(100)), new SKPoint(MapX(0), MapY(100)) };
-        DrawZone(o0, SKColors.LightGray, "");
+        DrawZone(o0, graphBackground, "");
 
         // Пунктирные линии
-        DashedLine(MapX(30), MapY(4), MapX(100), MapY(4));
+        DashedLine(MapX(30), MapY(O1RsMax), MapX(100), MapY(O1RsMax));
         DashedLine(MapX(0), MapY(30), MapX(100), MapY(30));
         DashedLine(MapX(0), MapY(80), MapX(100), MapY(80));
         DashedLine(MapX(95), MapY(0), MapX(95), MapY(100));
 
         // Зоны. X - CSA, Y - RS.
-        var o1Real = new SKPoint[] { new SKPoint(MapX(0), MapY(0)), new SKPoint(MapX(0.1), MapY(0)), new SKPoint(MapX(0.1), MapY(4)), new SKPoint(MapX(0), MapY(4)) };
-        var o1Virtual = new SKPoint[] { new SKPoint(MapX(0), MapY(0)), new SKPoint(MapX(8), MapY(0)), new SKPoint(MapX(8), MapY(13)), new SKPoint(MapX(0), MapY(13)) };
-        var o2 = new SKPoint[] { new SKPoint(MapX(0), MapY(0)), new SKPoint(MapX(0.1), MapY(0)), new SKPoint(MapX(10), MapY(30)), new SKPoint(MapX(0), MapY(30)) };
-        var o3 = new SKPoint[] { new SKPoint(MapX(0.1), MapY(0)), new SKPoint(MapX(30), MapY(0)), new SKPoint(MapX(30), MapY(30)) };
+        var o1Real = new SKPoint[] { new SKPoint(MapX(0), MapY(0)), new SKPoint(MapX(O1CsaMax), MapY(0)), new SKPoint(MapX(O1CsaMax), MapY(O1RsMax)), new SKPoint(MapX(0), MapY(O1RsMax)) };
+        var o2 = new SKPoint[] { new SKPoint(MapX(0), MapY(0)), new SKPoint(MapX(O1CsaMax), MapY(0)), new SKPoint(MapX(10), MapY(30)), new SKPoint(MapX(0), MapY(30)) };
+        var o3 = new SKPoint[] { new SKPoint(MapX(O1CsaMax), MapY(0)), new SKPoint(MapX(30), MapY(0)), new SKPoint(MapX(30), MapY(30)) };
         var o4 = new SKPoint[] { new SKPoint(MapX(0), MapY(30)), new SKPoint(MapX(30), MapY(30)), new SKPoint(MapX(30), MapY(80)), new SKPoint(MapX(0), MapY(80)) };
         var o5 = new SKPoint[] { new SKPoint(MapX(0), MapY(80)), new SKPoint(MapX(30), MapY(80)), new SKPoint(MapX(30), MapY(100)), new SKPoint(MapX(0), MapY(100)) };
         var o6 = new SKPoint[] { new SKPoint(MapX(95), MapY(0)), new SKPoint(MapX(100), MapY(0)), new SKPoint(MapX(100), MapY(30)), new SKPoint(MapX(95), MapY(30)) };
@@ -187,7 +189,7 @@ public class RsCsaGraph : Control
         DrawZone(o5, SKColors.LightBlue, "O.5");
         DrawZone(o6, SKColors.LightGreen, "O.6");
         DrawZone(o7, SKColors.LightBlue, "O.7");
-        DrawZone(o1Real, SKColors.White, "O.1", -15, SKColor.Parse("#FFE0E0E0"), false);
+        DrawZone(o1Real, emptyZoneColor, "");
 
         // Подписи осей
         using var largeFont = new SKFont
@@ -206,12 +208,12 @@ public class RsCsaGraph : Control
         };
         using var largeTextPaint = new SKPaint
         {
-            Color = SKColor.Parse("#FFE0E0E0"),
+            Color = textColor,
             IsAntialias = true
         };
         using var smallTextPaint = new SKPaint
         {
-            Color = SKColor.Parse("#FFE0E0E0"),
+            Color = textColor,
             IsAntialias = true
         };
 
@@ -225,6 +227,7 @@ public class RsCsaGraph : Control
         canvas.DrawText("30", margin - 15, MapY(30) + 3, SKTextAlign.Right, smallFont, smallTextPaint);
         canvas.DrawText("80", margin - 15, MapY(80) + 3, SKTextAlign.Right, smallFont, smallTextPaint);
         canvas.DrawText("100", margin - 15, MapY(100) + 3, SKTextAlign.Right, smallFont, smallTextPaint);
+        canvas.DrawText("O.1", MapX(O1CsaMax / 2), margin - 10, SKTextAlign.Center, smallFont, smallTextPaint);
         canvas.DrawText("30", MapX(30), margin - 10, SKTextAlign.Center, smallFont, smallTextPaint);
         canvas.DrawText("100", MapX(100), margin - 10, SKTextAlign.Center, smallFont, smallTextPaint);
 

@@ -13,61 +13,56 @@
 	</Design.DataContext>
 
 	<!-- Внешняя сетка -->
-	<Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-		  ColumnDefinitions="*,3*,*" RowDefinitions="*,80">
-		<StackPanel Grid.Row="0" Grid.Column="1" Margin="0 30 0 0" Spacing="10">
-			<Border MinHeight="60" CornerRadius="10" Background="{StaticResource SrDark}"
-					BorderBrush="{StaticResource SrDarkMiddle}" BorderThickness="2">
-				<Grid Margin="20 0 10 0" ColumnDefinitions="*,Auto,Auto">
-					<TextBlock Text="{Binding L[SettingsTab.Logging]}" FontSize="16" VerticalAlignment="Center"/>
-					<ToggleSwitch Name="SettingsLoggingSwitch" Grid.Column="1" Margin="0 0 20 0"
-								  VerticalAlignment="Center" FontSize="16"
+	<Grid RowDefinitions="*,56">
+		<StackPanel Classes="SettingsPanel" Grid.Row="0" Margin="15" MaxWidth="600">
+			<Border Classes="SettingsItem">
+				<Grid ColumnDefinitions="*,Auto,Auto">
+					<TextBlock Text="{Binding L[SettingsTab.Logging]}"/>
+					<ToggleSwitch Name="SettingsLoggingSwitch" Grid.Column="1" Margin="0 0 12 0"
 								  IsChecked="{Binding Path=SettingLoggingEnabled}"
 								  OnContent="{Binding L[Common.On]}" OffContent="{Binding L[Common.Off]}"/>
 					<Button Name="OpenLogsFolderBtn" Click="OpenLogsFolderBtn_Click" Grid.Column="2"
-							ToolTip.Tip="{Binding L[SettingsTab.OpenLogsFolder]}"
-							AutomationProperties.Name="{Binding L[SettingsTab.OpenLogsFolder]}"
-							HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-							VerticalAlignment="Center" MinHeight="50" MinWidth="50">
+							Classes="OpenFolderBtn" ToolTip.Tip="{Binding L[SettingsTab.OpenLogsFolder]}"
+							AutomationProperties.Name="{Binding L[SettingsTab.OpenLogsFolder]}">
 						<PathIcon Data="{StaticResource IconFolder}"/>
 					</Button>
 				</Grid>
 			</Border>
-			<Border MinHeight="60" CornerRadius="10" Background="{StaticResource SrDark}"
-					BorderBrush="{StaticResource SrDarkMiddle}" BorderThickness="2">
-				<Grid Margin="20 0 20 0" ColumnDefinitions="*,Auto">
-					<TextBlock Text="{Binding L[SettingsTab.Language]}" FontSize="16" VerticalAlignment="Center"/>
-					<ComboBox Name="SettingsLanguageComboBox" Grid.Column="1" MinWidth="300" MinHeight="40"
-							  VerticalAlignment="Center" SelectionChanged="SettingsLanguageComboBox_SelectionChanged"
-							  FontSize="16" ItemsSource="{Binding Path=Languages}"/>
+			<Border Classes="SettingsItem">
+				<Grid ColumnDefinitions="*,Auto">
+					<TextBlock Text="{Binding L[SettingsTab.Language]}"/>
+					<ComboBox Name="SettingsLanguageComboBox" Grid.Column="1" MinWidth="210"
+							  SelectionChanged="SettingsLanguageComboBox_SelectionChanged"
+							  ItemsSource="{Binding Path=Languages}"/>
 				</Grid>
 			</Border>
-			<Border MinHeight="60" CornerRadius="10" Background="{StaticResource SrDark}"
-					BorderBrush="{StaticResource SrDarkMiddle}" BorderThickness="2">
-				<Grid Margin="20 0 10 0" ColumnDefinitions="*,Auto">
-					<TextBlock Text="{Binding L[SettingsTab.ConfigurationFiles]}" FontSize="16" VerticalAlignment="Center"/>
+			<Border Classes="SettingsItem">
+				<Grid ColumnDefinitions="*,Auto">
+					<TextBlock Text="{Binding L[SettingsTab.Theme]}"/>
+					<ComboBox Name="SettingsThemeComboBox" Grid.Column="1" MinWidth="210"
+							  SelectedIndex="{Binding SelectedThemeIndex, Mode=TwoWay}">
+						<ComboBoxItem Content="{Binding L[SettingsTab.Theme.System]}"/>
+						<ComboBoxItem Content="{Binding L[SettingsTab.Theme.Dark]}"/>
+						<ComboBoxItem Content="{Binding L[SettingsTab.Theme.Light]}"/>
+					</ComboBox>
+				</Grid>
+			</Border>
+			<Border Classes="SettingsItem">
+				<Grid ColumnDefinitions="*,Auto">
+					<TextBlock Text="{Binding L[SettingsTab.ConfigurationFiles]}"/>
 					<Button Name="OpenConfigurationFolderBtn" Click="OpenConfigurationFolderBtn_Click" Grid.Column="1"
-							ToolTip.Tip="{Binding L[SettingsTab.OpenConfigurationFolder]}"
-							AutomationProperties.Name="{Binding L[SettingsTab.OpenConfigurationFolder]}"
-							HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-							VerticalAlignment="Center" MinHeight="50" MinWidth="50">
+							Classes="OpenFolderBtn" ToolTip.Tip="{Binding L[SettingsTab.OpenConfigurationFolder]}"
+							AutomationProperties.Name="{Binding L[SettingsTab.OpenConfigurationFolder]}">
 						<PathIcon Data="{StaticResource IconFolder}"/>
 					</Button>
 				</Grid>
 			</Border>
 		</StackPanel>
 
-		<StackPanel Grid.Row="1" Grid.Column="1" 
-					Orientation="Horizontal"
-					HorizontalAlignment="Center"
-					VerticalAlignment="Center">
-			<TextBlock Margin="0 20 0 0" Text="{Binding L[SettingsTab.Version], StringFormat='{}{0}:'}"
-					   TextAlignment="Center" FontSize="16" TextWrapping="Wrap"
-					   HorizontalAlignment="Stretch"/>
-			<TextBlock Name="VersionValue"
-					   Margin="5 20 0 0" Text=""
-					   TextAlignment="Center" FontSize="16" TextWrapping="Wrap"
-					   HorizontalAlignment="Stretch"/>
+		<StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="5"
+					HorizontalAlignment="Center" VerticalAlignment="Center">
+			<TextBlock Text="{Binding L[SettingsTab.Version], StringFormat='{}{0}:'}"/>
+			<TextBlock Name="VersionValue"/>
 		</StackPanel>
 	</Grid>
 	<!-- / Внешняя сетка -->

@@ -114,7 +114,7 @@ public class MainWindowViewModel : ViewModelBase
         foreach (var viewModel in _viewModelsInstances.GetByType(typeof(ApiLauncherViewModel)))
         {
             if (viewModel is ApiLauncherViewModel apiLauncher)
-                await apiLauncher.StopApi();
+                await apiLauncher.Shutdown();
         }
     }
 

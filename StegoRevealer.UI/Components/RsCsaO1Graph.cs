@@ -3,15 +3,19 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using SkiaSharp;
 using StegoRevealer.UI.Tools;
+using static StegoRevealer.UI.ViewModels.AdditionalInfoWindowViewModels.JointDecisionInfoViewModel;
 
 namespace StegoRevealer.UI.Components;
 
 public class RsCsaO1Graph : Control
 {
-    private static SolidColorBrush BackgroundBrush = CommonTools.GetBrush("SrDark");
-
     private double? _rsValue = null;
     private double? _csaValue = null;
+
+    public RsCsaO1Graph()
+    {
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+    }
 
     public void SetPoint(double rs, double csa)
     {
@@ -32,14 +36,20 @@ public class RsCsaO1Graph : Control
             return;
 
         var canvas = skSurface.Canvas;
-        canvas.Clear(CommonTools.MapToSkiaColor(BackgroundBrush.Color));
+        canvas.Clear(SKColors.Transparent);
+        var textColor = CommonTools.MapToSkiaColor(CommonTools.GetBrush("SrSecondaryText").Color);
+        var graphBackground = CommonTools.MapToSkiaColor(CommonTools.GetBrush("SrJointBackground").Color);
+        var emptyZoneColor = CommonTools.MapToSkiaColor(CommonTools.GetBrush("SrJointEmpty").Color);
 
         float margin = 30;
-        float plotWidth = (float)width - 2 * margin;
+        float left = 56;
+        float plotWidth = (float)width - left - 12;
         float plotHeight = (float)height - 2 * margin;
 
-        float MapX(double x) => (float)(x / 1 * plotWidth) + margin;
-        float MapY(double y) => (float)(y / 5 * plotHeight) + margin;
+        const double maxCsa = 2;
+        const double maxRs = 6;
+        float MapX(double x) => (float)(x / maxCsa * plotWidth) + left;
+        float MapY(double y) => (float)(y / maxRs * plotHeight) + margin;
 
         void DrawZone(SKPoint[] points, SKColor color, string label, float textMarginY = 0, SKColor? textColor = null, bool drawCircuit = true)
         {
@@ -99,17 +109,12 @@ public class RsCsaO1Graph : Control
         }
 
         // Заливка схемы
-        var o0 = new SKPoint[] { new SKPoint(MapX(0), MapY(0)), new SKPoint(MapX(1), MapY(0)), new SKPoint(MapX(1), MapY(5)), new SKPoint(MapX(0), MapY(5)) };
-        DrawZone(o0, SKColors.LightGray, "");
+        var o0 = new SKPoint[] { new SKPoint(MapX(0), MapY(0)), new SKPoint(MapX(maxCsa), MapY(0)), new SKPoint(MapX(maxCsa), MapY(maxRs)), new SKPoint(MapX(0), MapY(maxRs)) };
+        DrawZone(o0, graphBackground, "");
 
         // Зоны. X - CSA, Y - RS.
-        var o1 = new SKPoint[] { new SKPoint(MapX(0), MapY(0)), new SKPoint(MapX(0.1), MapY(0)), new SKPoint(MapX(0.1), MapY(4)), new SKPoint(MapX(0), MapY(4)) };
-        //var o2 = new SKPoint[] { new SKPoint(MapX(0), MapY(0)), new SKPoint(MapX(0.1), MapY(0)), new SKPoint(MapX(10), MapY(30)), new SKPoint(MapX(0), MapY(30)) };
-        //var o3 = new SKPoint[] { new SKPoint(MapX(0.1), MapY(0)), new SKPoint(MapX(30), MapY(0)), new SKPoint(MapX(30), MapY(30)) };
-
-        //DrawZone(o2, SKColors.LightBlue, "O.2");
-        //DrawZone(o3, SKColors.LightGreen, "O.3");
-        DrawZone(o1, SKColors.White, "O.1");
+        var o1 = new SKPoint[] { new SKPoint(MapX(0), MapY(0)), new SKPoint(MapX(O1CsaMax), MapY(0)), new SKPoint(MapX(O1CsaMax), MapY(O1RsMax)), new SKPoint(MapX(0), MapY(O1RsMax)) };
+        DrawZone(o1, emptyZoneColor, "O.1");
 
         // Подписи осей
         using var largeFont = new SKFont
@@ -128,24 +133,24 @@ public class RsCsaO1Graph : Control
         };
         using var largeTextPaint = new SKPaint
         {
-            Color = SKColor.Parse("#FFE0E0E0"),
+            Color = textColor,
             IsAntialias = true
         };
         using var smallTextPaint = new SKPaint
         {
-            Color = SKColor.Parse("#FFE0E0E0"),
+            Color = textColor,
             IsAntialias = true
         };
 
-        canvas.DrawText("CSA (%)", margin + plotWidth / 2, margin - 10, SKTextAlign.Center, largeFont, largeTextPaint);
+        canvas.DrawText("CSA (%)", left + plotWidth / 3, margin - 10, SKTextAlign.Center, largeFont, largeTextPaint);
         canvas.Save();
-        canvas.RotateDegrees(-90, margin - 10, margin + plotHeight / 2);
-        canvas.DrawText("RS (%)", margin - 10, margin + plotHeight / 2, SKTextAlign.Center, largeFont, largeTextPaint);
+        canvas.RotateDegrees(-90, left - 12, margin + plotHeight / 2);
+        canvas.DrawText("RS (%)", left - 12, margin + plotHeight / 2, SKTextAlign.Center, largeFont, largeTextPaint);
         canvas.Restore();
 
         // Подписи значений на осях
-        canvas.DrawText("4", margin - 10, MapY(4) + 2, SKTextAlign.Right, smallFont, smallTextPaint);
-        canvas.DrawText("0.1", MapX(0.1), margin - 10, SKTextAlign.Center, smallFont, smallTextPaint);
+        canvas.DrawText(O1RsMax.ToString("F4"), left - 6, MapY(O1RsMax) + 4, SKTextAlign.Right, smallFont, smallTextPaint);
+        canvas.DrawText(O1CsaMax.ToString("F4"), MapX(O1CsaMax), margin - 10, SKTextAlign.Center, smallFont, smallTextPaint);
 
         // Отрисовка заданной точки, если она установлена
         if (_rsValue.HasValue && _csaValue.HasValue)

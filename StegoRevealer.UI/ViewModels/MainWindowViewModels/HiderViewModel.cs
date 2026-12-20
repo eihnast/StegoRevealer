@@ -1,5 +1,4 @@
 ﻿using Avalonia.Controls;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using ReactiveUI;
 using StegoRevealer.Common;
@@ -20,7 +19,7 @@ using System.Threading.Tasks;
 
 namespace StegoRevealer.UI.ViewModels.MainWindowViewModels;
 
-public class HiderViewModel : MainWindowViewModelBaseChild
+public class HiderViewModel : ImageTabViewModelBase
 {
     // Параметры скрытия
     private LsbParameters? _lsbParameters = null;
@@ -123,26 +122,6 @@ public class HiderViewModel : MainWindowViewModelBaseChild
         }
     }
     private bool _hasLoadedDataFile = false;
-
-    /// <summary>
-    /// Ширина текущего изображения
-    /// </summary>
-    public double CurrentImageWidth
-    {
-        get => _currentImageWidth;
-        private set => this.RaiseAndSetIfChanged(ref _currentImageWidth, value);
-    }
-    private double _currentImageWidth = 0.0;
-
-    /// <summary>
-    /// Высота текущего изображения
-    /// </summary>
-    public double CurrentImageHeight
-    {
-        get => _currentImageHeight;
-        private set => this.RaiseAndSetIfChanged(ref _currentImageHeight, value);
-    }
-    private double _currentImageHeight = 0.0;
 
     /// <summary>
     /// Выбран ли метод НЗБ
@@ -281,26 +260,6 @@ public class HiderViewModel : MainWindowViewModelBaseChild
     private bool _kzThresholdSelected = false;
 
     /// <summary>
-    /// Максимальная ширина изображения на форме
-    /// </summary>
-    public double ImagePreviewMaxWidth
-    {
-        get => _imagePreviewMaxWidth;
-        private set => this.RaiseAndSetIfChanged(ref _imagePreviewMaxWidth, value);
-    }
-    private double _imagePreviewMaxWidth;
-
-    /// <summary>
-    /// Максимальная высота изображения на форме
-    /// </summary>
-    public double ImagePreviewMaxHeight
-    {
-        get => _imagePreviewMaxHeight;
-        private set => this.RaiseAndSetIfChanged(ref _imagePreviewMaxHeight, value);
-    }
-    private double _imagePreviewMaxHeight;
-
-    /// <summary>
     /// Существуют ли результаты проведённого встраивания
     /// </summary>
     public bool HasResults
@@ -334,87 +293,13 @@ public class HiderViewModel : MainWindowViewModelBaseChild
     }
     private HidingResultsDto? _currentResults = null;
 
-    /// <summary>
-    /// Действия, которые будут выполняться при изменении размеров окна
-    /// </summary>
-    public Action WindowResizeAction { get; set; } = null!;
-
-    /// <summary>
-    /// Текущее выбранное изображение
-    /// </summary>
-    public ImageHandler? CurrentImage
-    {
-        get => _currentImage;
-        set
-        {
-            _currentImage = value;
-            if (_currentImage is not null)
-            {
-                CurrentImageWidth = _currentImage.Width;
-                CurrentImageHeight = _currentImage.Height;
-            }
-        }
-    }
-    private ImageHandler? _currentImage = null;
-
-    // Отображаемое на форме изображение
-
-    /// <summary>
-    /// Обработчик текущего отображаемого изображения (может не соответствовать изначально выбранному)
-    /// </summary>
-    public ImageHandler? DrawnImage
-    {
-        get => _drawedImage;
-        set
-        {
-            _drawedImage = value;
-            if (_drawedImage is not null)
-                DrawnImageSource = CommonTools.GetAvaloniaBitmapFromImageHandler(_drawedImage);
-            else
-                DrawnImageSource = null;
-        }
-    }
-    private ImageHandler? _drawedImage;
-
-    /// <summary>
-    /// Источник текущего отображаемого изображения
-    /// </summary>
-    public Bitmap? DrawnImageSource
-    {
-        get => _drawedImageSource;
-        private set
-        {
-            var previous = _drawedImageSource;
-            this.RaiseAndSetIfChanged(ref _drawedImageSource, value);
-
-            //Удаляем старое
-            if (!ReferenceEquals(previous, value))
-                previous?.Dispose();
-        }
-    }
-    private Bitmap? _drawedImageSource;  // Источник для отображения
-
-
     // Конструкторы и установка начальных значений
 
-    // Установка стандартных значений
-    private void CreateDefaults()
-    {
-        WindowResizeAction += SetImagePreviewSizes;
-        if (_mainWindowViewModel.MainWindow is not null)
-            _mainWindowViewModel.MainWindow.SizeChanged += (object? sender, SizeChangedEventArgs e) => WindowResizeAction();
-    }
-
-
-    public HiderViewModel(MainWindowViewModel rootViewModel, InstancesListAccessor viewModelsList) : base(rootViewModel, viewModelsList)
-    {
-        CreateDefaults();
-    }
+    public HiderViewModel(MainWindowViewModel rootViewModel, InstancesListAccessor viewModelsList) : base(rootViewModel, viewModelsList) { }
 
     [Experimental]
     public HiderViewModel() : base()
     {
-        CreateDefaults();
         CurrentResults = new HidingResultsDto
         {
             ElapsedTime = 1234,
@@ -808,17 +693,6 @@ public class HiderViewModel : MainWindowViewModelBaseChild
     {
         DataPath = string.Empty;
         LoadedDataToHide = string.Empty;
-    }
-
-    // Возвращает актуальные размеры окна
-    private Avalonia.Size GetWindowSize() => _mainWindowViewModel.MainWindow?.ClientSize ?? new Avalonia.Size(0.0, 0.0);
-
-    // Метод определения максимальных размеров для картинки
-    private void SetImagePreviewSizes()
-    {
-        var actualSize = GetWindowSize();
-        ImagePreviewMaxHeight = Math.Max(0, actualSize.Height - 60 - 15 - 40 - 10 - 10 - 40 - 30 - 80);
-        ImagePreviewMaxWidth = Math.Max(0, (actualSize.Width - 20 - 30) / 2);
     }
 
     public void SelectLsbMethod()

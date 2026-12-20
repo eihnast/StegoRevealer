@@ -176,7 +176,7 @@ Directeur scientifique : V. G. Sidorenko</value>
     <value>Méthode Chi-Square Attack</value>
   </data>
   <data name="Methods.ComplexMethod" xml:space="preserve">
-    <value>Méthode de stéganalyse complète</value>
+    <value>SR-CA (méthode de stéganalyse complète)</value>
   </data>
   <data name="Methods.FanMethod" xml:space="preserve">
     <value>Méthode du bruit additif rapide (HCF-COM)</value>
@@ -218,7 +218,7 @@ Directeur scientifique : V. G. Sidorenko</value>
     <value>Paramètres</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>Insertion dans les LSB selon la stéganalyse complète</value>
+    <value>Insertion dans les LSB selon SR-CA (stéganalyse complète)</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>Impossible à déterminer</value>
@@ -516,6 +516,30 @@ Directeur scientifique : V. G. Sidorenko</value>
   </data>
   <data name="SettingsTab.Language" xml:space="preserve">
     <value>Langue</value>
+  </data>
+  <data name="SettingsTab.Theme" xml:space="preserve">
+    <value>Thème</value>
+  </data>
+  <data name="SettingsTab.Theme.System" xml:space="preserve">
+    <value>Système</value>
+  </data>
+  <data name="SettingsTab.Theme.Dark" xml:space="preserve">
+    <value>Sombre</value>
+  </data>
+  <data name="SettingsTab.Theme.Light" xml:space="preserve">
+    <value>Clair</value>
+  </data>
+  <data name="Common.Image.Colors" xml:space="preserve">
+    <value>Couleurs</value>
+  </data>
+  <data name="Common.Image.Grayscale" xml:space="preserve">
+    <value>Niveaux de gris</value>
+  </data>
+  <data name="Common.Image.AlphaChannel" xml:space="preserve">
+    <value>Canal alpha</value>
+  </data>
+  <data name="Common.Image.Format" xml:space="preserve">
+    <value>Format</value>
   </data>
   <data name="Common.Image.Width" xml:space="preserve">
     <value>Largeur</value>

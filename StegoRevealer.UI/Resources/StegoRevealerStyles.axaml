@@ -1,55 +1,78 @@
 ﻿<Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+		xmlns:vm="clr-namespace:StegoRevealer.UI.ViewModels.BaseViewModels">
 
 	<Styles.Resources>
-		<ResourceDictionary>
-			<ResourceDictionary.MergedDictionaries>
-				<ResourceInclude Source="/Resources/StegoRevealerTheme.axaml"/>
-			</ResourceDictionary.MergedDictionaries>
-		</ResourceDictionary>
+		<DataTemplate x:Key="ImageInfoTemplate" x:DataType="vm:ImageTabViewModelBase">
+			<Viewbox Stretch="Uniform" StretchDirection="DownOnly">
+				<StackPanel Name="ImageInfo" Classes="ImageInfo" Orientation="Horizontal" Spacing="13">
+					<TextBlock>
+						<Run Text="{Binding L[Common.Image.Width], StringFormat='{}{0}: '}"/><Run Text="{Binding CurrentImage.Width}"/>
+					</TextBlock>
+					<TextBlock>
+						<Run Text="{Binding L[Common.Image.Height], StringFormat='{}{0}: '}"/><Run Text="{Binding CurrentImage.Height}"/>
+					</TextBlock>
+					<StackPanel Orientation="Horizontal" Spacing="4">
+						<TextBlock Text="{Binding L[Common.Image.Colors], StringFormat='{}{0}:'}"/>
+						<TextBlock Text="{Binding L[Common.Image.Grayscale]}" IsVisible="{Binding IsGrayscale}"/>
+						<TextBlock Text="RGB" IsVisible="{Binding !IsGrayscale}"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Spacing="4">
+						<TextBlock Text="{Binding L[Common.Image.AlphaChannel], StringFormat='{}{0}:'}"/>
+						<TextBlock Text="{Binding L[Common.Yes]}" IsVisible="{Binding HasAlphaChannel}"/>
+						<TextBlock Text="{Binding L[Common.No]}" IsVisible="{Binding !HasAlphaChannel}"/>
+					</StackPanel>
+					<TextBlock>
+						<Run Text="{Binding L[Common.Image.Format], StringFormat='{}{0}: '}"/><Run Text="{Binding ImageFormatName}"/>
+					</TextBlock>
+				</StackPanel>
+			</Viewbox>
+		</DataTemplate>
 	</Styles.Resources>
 
 	<!--Classes-->
+	<Style Selector="StackPanel.ImageInfo TextBlock">
+		<Setter Property="FontSize" Value="13"/>
+		<Setter Property="Foreground" Value="{DynamicResource SrSecondaryText}"/>
+	</Style>
+
 	<Style Selector="Grid.MainGrid">
-		<Setter Property="Background" Value="{StaticResource SrDark}" />
+		<Setter Property="Background" Value="{DynamicResource SrBackground}" />
 	</Style>
 
+	<Style Selector="Button.HeaderBtn, Button.HeaderBtnWithIcon">
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+		<Setter Property="HorizontalContentAlignment" Value="Center"/>
+	</Style>
 	<Style Selector="Button.HeaderBtn">
-		<Setter Property="MinHeight" Value="50"/>
-		<Setter Property="MinWidth" Value="150"/>
-		<Setter Property="Padding" Value="10 5 10 5"/>
-		<Setter Property="HorizontalContentAlignment" Value="Center"/>
-		<Setter Property="VerticalContentAlignment" Value="Center"/>
-		<Setter Property="FontSize" Value="21"/>
-		<!--<Setter Property="Background" Value="{StaticResource SrDark}"/>-->
+		<Setter Property="Height" Value="36"/>
+		<Setter Property="Padding" Value="9 3"/>
+		<Setter Property="FontSize" Value="17"/>
 	</Style>
-	<Style Selector="Button.HeaderBtn:disabled">
-		<Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
-			<Setter Property="Background" Value="{x:Null}"/>
-			<Setter Property="BorderBrush" Value="{x:Null}"/>
-			<Setter Property="BorderThickness" Value="0"/>
-		</Style>
-	</Style>
-	
 	<Style Selector="Button.HeaderBtnWithIcon">
-		<Setter Property="MinHeight" Value="40"/>
-		<Setter Property="MinWidth" Value="40"/>
-		<Setter Property="Padding" Value="10 5 10 5"/>
-		<Setter Property="HorizontalContentAlignment" Value="Center"/>
+		<Setter Property="Width" Value="34"/>
+		<Setter Property="Height" Value="34"/>
+		<Setter Property="Padding" Value="5"/>
+	</Style>
+	<Style Selector="Button.HeaderBtn.selected, Button.HeaderBtnWithIcon.selected">
+		<Setter Property="Background" Value="{DynamicResource SrBorder}"/>
+	</Style>
+	<Style Selector="Button.ChooseImageBtn">
+		<Setter Property="Height" Value="32"/>
+		<Setter Property="Padding" Value="11 0"/>
 		<Setter Property="VerticalContentAlignment" Value="Center"/>
-		<!--<Setter Property="Background" Value="{StaticResource SrDark}"/>-->
 	</Style>
-	<Style Selector="Button.HeaderBtnWithIcon:disabled">
-		<Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
-			<Setter Property="Background" Value="{x:Null}"/>
-			<Setter Property="BorderBrush" Value="{x:Null}"/>
-			<Setter Property="BorderThickness" Value="0"/>
-		</Style>
-	</Style>
-
-	<Style Selector="StackPanel.HeaderBtnStackPanel">
-		<Setter Property="Margin" Value="10 5 10 0"/>
-		<Setter Property="VerticalAlignment" Value="Center"/>
+	<Style Selector="Button.StartBtn">
+		<Setter Property="FontSize" Value="18"/>
+		<Setter Property="FontWeight" Value="Bold"/>
+		<Setter Property="Height" Value="42"/>
+		<Setter Property="MinWidth" Value="210"/>
+		<Setter Property="Padding" Value="30 4"/>
+		<Setter Property="Margin" Value="0 14 0 0"/>
+		<Setter Property="HorizontalAlignment" Value="Center"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+		<Setter Property="HorizontalContentAlignment" Value="Center"/>
 	</Style>
 
 	<Style Selector="Button.MethodParametersBtn">
@@ -58,7 +81,7 @@
 		<Setter Property="HorizontalAlignment" Value="Stretch"/>
 		<Setter Property="VerticalContentAlignment" Value="Center"/>
 		<Setter Property="HorizontalContentAlignment" Value="Center"/>
-		<Setter Property="Background" Value="{StaticResource SrDarkLight}"/>
+		<Setter Property="Background" Value="{DynamicResource SrButton}"/>
 	</Style>
 
 	<Style Selector="Button.ConrolBtn">
@@ -67,56 +90,54 @@
 		<Setter Property="HorizontalAlignment" Value="Stretch"/>
 		<Setter Property="VerticalContentAlignment" Value="Center"/>
 		<Setter Property="HorizontalContentAlignment" Value="Center"/>
-		<Setter Property="Background" Value="{StaticResource SrDarkLight}"/>
+		<Setter Property="Background" Value="{DynamicResource SrButton}"/>
 	</Style>
 
 	<Style Selector="CheckBox.MethodTurnCheckbox">
-		<Setter Property="Foreground" Value="#fff"/>
+		<Setter Property="Foreground" Value="{DynamicResource SrText}"/>
 		<Setter Property="Height" Value="30"/>
 		<Setter Property="Margin" Value="0 0 0 5"/>
 		<Setter Property="IsChecked" Value="True"/>
 	</Style>
 
-	<Style Selector="TextBox.ImagePathTb">
+	<Style Selector="TextBlock.FilePath">
 		<Setter Property="FontFamily" Value="Arial"/>
 		<Setter Property="FontSize" Value="14"/>
 		<Setter Property="FontStyle" Value="Italic"/>
-		<Setter Property="Foreground" Value="#FFECECEC"/>
-		<Setter Property="TextWrapping" Value="Wrap"/>
-		<Setter Property="MinHeight" Value="40"/>
-		<Setter Property="Padding" Value="0 1 0 0"/>
+		<Setter Property="Foreground" Value="{DynamicResource SrText}"/>
+		<Setter Property="TextTrimming" Value="PrefixCharacterEllipsis"/>
 		<Setter Property="Margin" Value="10 0 0 0"/>
 		<Setter Property="VerticalAlignment" Value="Center"/>
-		<Setter Property="HorizontalAlignment" Value="Center"/>
-		<Setter Property="VerticalContentAlignment" Value="Center"/>
-		<Setter Property="HorizontalContentAlignment" Value="Left"/>
-		<Setter Property="Background" Value="{x:Null}"/>
-		<Setter Property="BorderBrush" Value="{x:Null}"/>
-	</Style>
-	<Style Selector="TextBox.ImagePathTb:disabled">
-		<Style Selector="^ /template/ Border#PART_BorderElement">
-			<Setter Property="Background" Value="{x:Null}"/>
-			<Setter Property="BorderBrush" Value="{x:Null}"/>
-			<Setter Property="BorderThickness" Value="0"/>
-		</Style>
 	</Style>
 
-	<Style Selector="Expander.RightPanelMethodsExpander">
-		<Setter Property="Foreground" Value="White"/>
+	<Style Selector="Expander.RightPanelExpander">
+		<Setter Property="MinHeight" Value="0"/>
+		<Setter Property="Padding" Value="14 8 14 10"/>
+		<Setter Property="Foreground" Value="{DynamicResource SrText}"/>
 	</Style>
-	<Style Selector="Expander.RightPanelMethodsExpander:disabled">
-		<Style Selector="^ /template/ ToggleButton#ExpanderHeader /template/ ContentPresenter#PART_ContentPresenter">
-			<Setter Property="Foreground" Value="White"/>
-		</Style>
+	<Style Selector="Expander.RightPanelExpander /template/ ToggleButton#ExpanderHeader">
+		<Setter Property="MinHeight" Value="36"/>
+		<Setter Property="Padding" Value="14 5"/>
+	</Style>
+	<Style Selector="Expander.RightPanelExpander /template/ ToggleButton#ExpanderHeader /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<!-- Пока нет результатов, блокируем только кнопку сворачивания, параметры доступны -->
+	<Style Selector="Expander.RightPanelExpander.locked /template/ ToggleButton#ExpanderHeader">
+		<Setter Property="IsEnabled" Value="False"/>
 	</Style>
 
-	<Style Selector="Expander.RightPanelParamsExpander">
-		<Setter Property="Foreground" Value="White"/>
+	<Style Selector="Expander.RightPanelExpander.locked /template/ ToggleButton#ExpanderHeader:disabled /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Foreground" Value="{DynamicResource SrText}"/>
 	</Style>
-	<Style Selector="Expander.RightPanelParamsExpander:disabled">
-		<Style Selector="^ /template/ ToggleButton#ExpanderHeader /template/ ContentPresenter#PART_ContentPresenter">
-			<Setter Property="Foreground" Value="White"/>
-		</Style>
+
+	<Style Selector="Label.ParamsTitle">
+		<Setter Property="FontSize" Value="15"/>
+		<Setter Property="FontWeight" Value="Bold"/>
+		<Setter Property="Foreground" Value="{DynamicResource SrText}"/>
+		<Setter Property="Padding" Value="0"/>
+		<Setter Property="Margin" Value="0 0 0 7"/>
+		<Setter Property="HorizontalAlignment" Value="Left"/>
 	</Style>
 
 	<Style Selector="ListBox.CoeffsList > ListBoxItem">
@@ -128,34 +149,19 @@
 	</Style>
 
 	<Style Selector="ToggleButton.SelectorToggleButton">
-		<Setter Property="Foreground" Value="#FFE6E6E6"/>
-		<Setter Property="FontSize" Value="16"/>
-		<Setter Property="Height" Value="40"/>
-		<Setter Property="Padding" Value="20 0 20 0"/>
-		<Setter Property="MinWidth" Value="150"/>
-		<Setter Property="VerticalContentAlignment" Value="Center"/>
-		<Setter Property="HorizontalContentAlignment" Value="Center"/>
-	</Style>
-	<Style Selector="ToggleButton.SelectorToggleButton[IsChecked=false]">
-		<Setter Property="Background" Value="{StaticResource SrDarkLight}"/>
-	</Style>
-
-	<Style Selector="ToggleButton.SelectorToggleButtonMini">
-		<Setter Property="Foreground" Value="#FFE6E6E6"/>
 		<Setter Property="FontSize" Value="14"/>
 		<Setter Property="Height" Value="30"/>
-		<Setter Property="Padding" Value="10 0 10 0"/>
+		<Setter Property="Padding" Value="10 0"/>
 		<Setter Property="MinWidth" Value="100"/>
 		<Setter Property="VerticalContentAlignment" Value="Center"/>
 		<Setter Property="HorizontalContentAlignment" Value="Center"/>
 	</Style>
-	<Style Selector="ToggleButton.SelectorToggleButtonMini[IsChecked=false]">
-		<Setter Property="Background" Value="{StaticResource SrDarkLight}"/>
+	<Style Selector="ToggleButton.SelectorToggleButton[IsChecked=false]">
+		<Setter Property="Background" Value="{DynamicResource SrButton}"/>
 	</Style>
-
 	<Style Selector="Label.ExtractorParamsLabel">
 		<Setter Property="FontSize" Value="14"/>
-		<Setter Property="Foreground" Value="#FFE0E0E0"/>
+		<Setter Property="Foreground" Value="{DynamicResource SrSecondaryText}"/>
 		<Setter Property="Margin" Value="0 0 10 0"/>
 		<Setter Property="Padding" Value="0"/>
 		<Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -174,6 +180,61 @@
 		<Setter Property="MaxHeight" Value="32"/>
 		<Setter Property="Padding" Value="8 1 8 1"/>
 		<Setter Property="Margin" Value="5 0 0 0"/>
+	</Style>
+
+	<Style Selector="Grid.MethodParams TextBox.ExtractorParamsTextBox, Border.SettingsItem TextBox.ExtractorParamsTextBox">
+		<Setter Property="MinHeight" Value="28"/>
+		<Setter Property="MaxHeight" Value="28"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="Grid.MethodParams Label.ExtractorParamsLabel">
+		<Setter Property="MinWidth" Value="130"/>
+		<Setter Property="HorizontalContentAlignment" Value="Left"/>
+	</Style>
+
+	<!-- Настройки общие и сервера API -->
+	<Style Selector="StackPanel.SettingsPanel">
+		<Setter Property="Spacing" Value="6"/>
+	</Style>
+	<Style Selector="Border.SettingsItem">
+		<Setter Property="MinHeight" Value="44"/>
+		<Setter Property="Padding" Value="10 5"/>
+		<Setter Property="CornerRadius" Value="6"/>
+		<Setter Property="Background" Value="{DynamicResource SrBackground}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource SrBorder}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+	</Style>
+	<Style Selector="Border.SettingsItem > Grid > TextBlock">
+		<Setter Property="FontSize" Value="14"/>
+		<Setter Property="TextWrapping" Value="Wrap"/>
+		<Setter Property="Margin" Value="0 0 8 0"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="Border.SettingsItem ToggleSwitch, Border.SettingsItem ComboBox">
+		<Setter Property="FontSize" Value="14"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="Border.SettingsItem ComboBox">
+		<Setter Property="Height" Value="28"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="Button.OpenFolderBtn">
+		<Setter Property="Width" Value="32"/>
+		<Setter Property="Height" Value="32"/>
+		<Setter Property="Padding" Value="6"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="HorizontalContentAlignment" Value="Center"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+	</Style>
+
+	<Style Selector="TextBlock.positive">
+		<Setter Property="Foreground" Value="{DynamicResource SrPositive}"/>
+	</Style>
+	<Style Selector="TextBlock.negative">
+		<Setter Property="Foreground" Value="{DynamicResource SrNegative}"/>
+	</Style>
+	<Style Selector="TextBlock.warning">
+		<Setter Property="Foreground" Value="{DynamicResource SrWarning}"/>
 	</Style>
 
 	<Style Selector="TextBox.ExtractedText">

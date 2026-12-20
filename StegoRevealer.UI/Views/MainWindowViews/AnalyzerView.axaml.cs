@@ -1,8 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Avalonia.Threading;
 using StegoRevealer.Common;
 using StegoRevealer.StegoCore.AnalysisMethods;
@@ -27,11 +25,6 @@ public partial class AnalyzerView : UserControl
     private string MessageNullElapsedTime = Constants.ResultsDefaults.NullElapsedTime + " " + Constants.ResultsDefaults.ElapsedTimeMeasure;
     private string IsHidingDecisionCannotBeCalculated = Constants.ResultsDefaults.IsHidingDecisionCannotBeCalculated;
 
-    private static SolidColorBrush BadTextBrush = CommonTools.GetBrush("SrDarkRed");
-    private static SolidColorBrush GoodTextBrush = CommonTools.GetBrush("SrDarkGreen");
-    private static SolidColorBrush DefaultTextBrush = CommonTools.GetBrush("SrDefaultWhite");
-    private static SolidColorBrush ErrorTextBrush = CommonTools.GetBrush("SrDefaultYellow");
-
     private AnalyzerViewModel _vm = null!;
 
 
@@ -45,7 +38,6 @@ public partial class AnalyzerView : UserControl
     private void AnalyzerView_Loaded(object? sender, RoutedEventArgs e)
     {
         _vm = CommonTools.GetViewModel<AnalyzerViewModel>(this.DataContext);
-        _vm.WindowResizeAction();  // Для изначальной установки MaxWidth и MaxHeight для изображения
         UpdateResults();
 
         MessageNotAnalyzed = _vm.L["AnalyzerTab.Results.NotAnalyzedResultLower"];
@@ -53,8 +45,6 @@ public partial class AnalyzerView : UserControl
         MessageNotFoundData = _vm.L["AnalyzerTab.Results.NoHidingLower"];
         MessageNullElapsedTime = Constants.ResultsDefaults.NullElapsedTime + " " + _vm.L["Common.Ms"];
         IsHidingDecisionCannotBeCalculated = _vm.L["AnalyzerTab.Results.UndefinedResult"];
-
-        SetImagePathText();
 
         // Установка текста блоков результатов
         AutoDetectionResultDesc.Text = Common.Tools.AddColon(_vm.L["AnalyzerTab.Results.ComplexMethodTitle"]);
@@ -82,10 +72,8 @@ public partial class AnalyzerView : UserControl
     {
         _vm.ResetResults();
         ResetResultsExpander();  // При попытке загрузке изображения в любом случае сбрасываем форму результатов
-        ResetImagePathText();
 
         await _vm.TryLoadImage();
-        SetImagePathText();
     }
 
 
@@ -106,7 +94,7 @@ public partial class AnalyzerView : UserControl
             await _vm.StartAnalysis();  // Запускаем стегоанализ
 
             UpdateResults();  // Обновляем форму результатов
-            _vm.IsMethodsOpened = false;  // Переключение экспандера
+            _vm.IsMethodsOpened = !_vm.HasResults;  // Переключение экспандера
         }
         catch (Exception ex)
         {
@@ -158,7 +146,7 @@ public partial class AnalyzerView : UserControl
         // FAN
         if (IsMethodStateExecuted(results.MethodFanState))
         {
-            FanResultValue.Foreground = results.IsFanHidingDetected ? BadTextBrush : GoodTextBrush;
+            SetResultForeground(FanResultValue, results.IsFanHidingDetected);
             FanResultValue.Text = results.IsFanHidingDetected
                 ? _vm.L["AnalyzerTab.Results.HidingDetected"]
                 : _vm.L["AnalyzerTab.Results.HidingNotDetected"];
@@ -170,8 +158,7 @@ public partial class AnalyzerView : UserControl
         if (IsMethodStateExecuted(results.MethodZcaState))
         {
             string zcaHidingDetectedText = results.IsZcaHidingDetected ? _vm.L["AnalyzerTab.Results.HidingDetected"] : _vm.L["AnalyzerTab.Results.HidingNotDetected"];
-            var zcaHidingDetectedTextBrush = results.IsZcaHidingDetected ? BadTextBrush : GoodTextBrush;
-            ZcaResultValue.Foreground = zcaHidingDetectedTextBrush;
+            SetResultForeground(ZcaResultValue, results.IsZcaHidingDetected);
             ZcaResultValue.Text = zcaHidingDetectedText;
         }
         else if (results.MethodZcaState is SaMethodExecutionState.FatalError)
@@ -267,8 +254,7 @@ public partial class AnalyzerView : UserControl
         if (IsMethodStateExecuted(results.ComplexMethodState))
         {
             string hidingDecisionText = results.IsHidingDetected ? _vm.L["AnalyzerTab.Results.HidingDetected"] : _vm.L["AnalyzerTab.Results.HidingNotDetected"];
-            var hidingDecisionTextBrush = results.IsHidingDetected ? BadTextBrush : GoodTextBrush;
-            AutoDetectionResultValue.Foreground = hidingDecisionTextBrush;
+            SetResultForeground(AutoDetectionResultValue, results.IsHidingDetected);
             AutoDetectionResultValue.Text = hidingDecisionText;
         }
         else if (results.ComplexMethodState is SaMethodExecutionState.FatalError)
@@ -294,7 +280,8 @@ public partial class AnalyzerView : UserControl
     private void SetErroredResult(TextBlock tb, IEnumerable<string> errors)
     {
         string error = string.Join("\n", errors);
-        tb.Foreground = ErrorTextBrush;
+        ResetTextForeground(tb);
+        tb.Classes.Add("warning");
         tb.Text = _vm.L["Common.WasError"];
 
         var tipText = new TextBlock
@@ -348,15 +335,6 @@ public partial class AnalyzerView : UserControl
         RightPanelSeparator.SetValue(RelativePanel.BelowProperty, MethodsExpander);
         ResultsExpander.SetValue(RelativePanel.AlignTopWithProperty, RightPanelSeparator);
     }
-    private void MethodsExpander_Collapsed(object sender, RoutedEventArgs e)
-    {
-        if (!_vm.HasResults)
-            _vm.IsMethodsOpened = true;
-    }
-    private void ResultsExpander_Collapsed(object sender, RoutedEventArgs e)
-    {
-        // При текущей реализации действий на этот экшен не требуется
-    }
 
 
     // Сброс результатов
@@ -395,42 +373,24 @@ public partial class AnalyzerView : UserControl
     }
 
     private static void ResetToolTip(TextBlock tb) => ToolTip.SetTip(tb, null);
-    private static void ResetTextForeground(TextBlock tb) => tb.Foreground = DefaultTextBrush;
+    private static void SetResultForeground(TextBlock tb, bool hidingDetected)
+    {
+        ResetTextForeground(tb);
+        tb.Classes.Add(hidingDetected ? "negative" : "positive");
+    }
+
+    private static void ResetTextForeground(TextBlock tb)
+    {
+        tb.Classes.Remove("positive");
+        tb.Classes.Remove("negative");
+        tb.Classes.Remove("warning");
+    }
     private void ResetTextValueToMessageUnknown(TextBlock tb) => tb.Text = MessageUnknown;
     private void ResetTextValueToMessageNotAnalyzed(TextBlock tb) => tb.Text = MessageNotAnalyzed;
 
     private async void CopyAsTextBtn_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => await _vm.CopyResultsTextToClipboard();
 
     private async void CopyAsJsonBtn_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => await _vm.CopyResultsJsonToClipboard();
-
-    private void SetImagePathText()
-    {
-        if (string.IsNullOrEmpty(_vm.ImagePath))
-            ResetImagePathText();
-        else
-            BindImagePathText();
-    }
-    private void RemoveImagePathBinding() => BindingOperations.GetBindingExpressionBase(ImagePathLabel, TextBox.TextProperty)?.Dispose();
-    private void ResetImagePathText()
-    {
-        RemoveImagePathBinding();
-        ImagePathLabel.Bind(TextBox.TextProperty, new Binding
-        {
-            Source = _vm,
-            Path = "L[Common.ImageNotSelected]",
-            Mode = BindingMode.TwoWay
-        });
-    }
-    private void BindImagePathText()
-    {
-        RemoveImagePathBinding();
-        ImagePathLabel.Bind(TextBox.TextProperty, new Binding
-        {
-            Source = _vm,
-            Path = "ImagePath",
-            Mode = BindingMode.TwoWay
-        });
-    }
 
     private async void ShowKzhaHisto_Click(object? sender, RoutedEventArgs e) =>
         await _vm.OpenKzhaHistoWindow();

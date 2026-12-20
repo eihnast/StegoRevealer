@@ -18,7 +18,7 @@
 			  Margin="20 10 20 10">
 
 			<Label Name="TitleLabel" Content="{Binding L[Params.Rs.Title]}"
-				   Foreground="#FFE0E0E0" FontWeight="Bold" FontSize="16"
+				   Foreground="{DynamicResource SrSecondaryText}" FontWeight="Bold" FontSize="16"
 				   Grid.Column="0" Grid.Row="0" Grid.ColumnSpan="2"
                    Background="{x:Null}" BorderBrush="{x:Null}"
                    VerticalAlignment="Center" VerticalContentAlignment="Center"
@@ -29,12 +29,12 @@
 						HorizontalAlignment="Center">
 				
 				<Label Content="{Binding L[Params.Rs.FlippingMask]}"
-					   FontSize="13" Foreground="#FFE0E0E0"
+					   FontSize="13" Foreground="{DynamicResource SrSecondaryText}"
 					   Margin="0 0 0 0"
                        Background="{x:Null}" BorderBrush="{x:Null}"
 					   VerticalAlignment="Center"/>
 				<TextBox Name="FlippingMask" Text="{Binding Path=FlippingMaskValue}"
-                         Foreground="#FFE0E0E0"
+                         Foreground="{DynamicResource SrSecondaryText}"
 						 MinWidth="150" Margin="5 5 20 0" HorizontalContentAlignment="Center"
 						 KeyDown="FilterForPositiveInteger_KeyDown"
 						 TextInput="FilterForPositiveInteger_TextInput"
@@ -42,7 +42,7 @@
 
 				<!-- Выбор каналов -->
 				<Label Content="{Binding L[Params.ChannelsChoosing]}"
-					   FontSize="13" Foreground="#FFE0E0E0"
+					   FontSize="13" Foreground="{DynamicResource SrSecondaryText}"
 					   Margin="0 20 0 0"
                        Background="{x:Null}" BorderBrush="{x:Null}" />
 				<ToggleButton Name="IsChannelChecked_Red" Content="{Binding L[Params.Channels.Red]}"
@@ -61,24 +61,24 @@
 
 			<StackPanel Grid.Column="1" Grid.Row="1" Margin="5 0 0 0">
 				<Label Content="{Binding L[Params.TraverseType.Title]}"
-					   FontSize="13" Foreground="#FFE0E0E0"
+					   FontSize="13" Foreground="{DynamicResource SrSecondaryText}"
                        Background="{x:Null}" BorderBrush="{x:Null}"/>
 				<RadioButton Name="TraverseChoice_Horizontal" Content="{Binding L[Params.TraverseType.Horizontal]}"
-							 Foreground="#FFE6E6E6" FontSize="12" GroupName="TraverseGroup"
+							 Foreground="{DynamicResource SrText}" FontSize="12" GroupName="TraverseGroup"
 							 Padding="10 0 0 0" Margin="20 0 0 0"
-							 Background="{x:Null}" BorderBrush="#FFE0E0E0" BorderThickness="0"
+							 Background="{x:Null}" BorderBrush="{DynamicResource SrSecondaryText}" BorderThickness="0"
 							 IsChecked="{Binding Path=TraverseHorizontal}"
 							 VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 				<RadioButton Name="TraverseChoice_Vertical" Content="{Binding L[Params.TraverseType.Vertical]}"
-							 Foreground="#FFE6E6E6" FontSize="12" GroupName="TraverseGroup"
+							 Foreground="{DynamicResource SrText}" FontSize="12" GroupName="TraverseGroup"
 							 Padding="10 0 0 0" Margin="20 0 0 0"
-							 Background="{x:Null}" BorderBrush="#FFE0E0E0" BorderThickness="0"
+							 Background="{x:Null}" BorderBrush="{DynamicResource SrSecondaryText}" BorderThickness="0"
 							 IsChecked="{Binding Path=TraverseVertical}"
 							 VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
 				<DockPanel LastChildFill="True" Margin="0 5 0 0" HorizontalAlignment="Left">
 					<Label Content="{Binding L[Params.Blocks.Width], StringFormat='{}{0}:'}"
-						   FontSize="12" Foreground="#FFE0E0E0"
+						   FontSize="12" Foreground="{DynamicResource SrSecondaryText}"
 						   Width="110" Padding="0" HorizontalContentAlignment="Left"
                            Background="{x:Null}" BorderBrush="{x:Null}"
 						   VerticalAlignment="Center"/>
@@ -94,7 +94,7 @@
 				</DockPanel>
 				<DockPanel LastChildFill="True" Margin="0 5 0 0" HorizontalAlignment="Left">
 					<Label Content="{Binding L[Params.Blocks.Height], StringFormat='{}{0}:'}"
-						   FontSize="12" Foreground="#FFE0E0E0"
+						   FontSize="12" Foreground="{DynamicResource SrSecondaryText}"
 						   Width="110" Padding="0" HorizontalContentAlignment="Left"
                            Background="{x:Null}" BorderBrush="{x:Null}"
 						   VerticalAlignment="Center"/>

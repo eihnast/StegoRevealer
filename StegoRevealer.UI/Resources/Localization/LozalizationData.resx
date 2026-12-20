@@ -176,7 +176,7 @@
     <value>Метод Chi-Square Attack</value>
   </data>
   <data name="Methods.ComplexMethod" xml:space="preserve">
-    <value>Методика комплексного стегоанализа</value>
+    <value>SR-CA (методика комплексного стегоанализа)</value>
   </data>
   <data name="Methods.FanMethod" xml:space="preserve">
     <value>Метод Fast Additive Noise (HCF-COM)</value>
@@ -218,7 +218,7 @@
     <value>Параметры</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>Встраивание в НЗБ по методике комплексного стегоанализа</value>
+    <value>Встраивание в НЗБ по SR-CA (комплексный стегоанализ)</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>невозможно определить</value>
@@ -516,6 +516,30 @@
   </data>
   <data name="SettingsTab.Language" xml:space="preserve">
     <value>Язык</value>
+  </data>
+  <data name="SettingsTab.Theme" xml:space="preserve">
+    <value>Тема</value>
+  </data>
+  <data name="SettingsTab.Theme.System" xml:space="preserve">
+    <value>Системная</value>
+  </data>
+  <data name="SettingsTab.Theme.Dark" xml:space="preserve">
+    <value>Тёмная</value>
+  </data>
+  <data name="SettingsTab.Theme.Light" xml:space="preserve">
+    <value>Светлая</value>
+  </data>
+  <data name="Common.Image.Colors" xml:space="preserve">
+    <value>Цвета</value>
+  </data>
+  <data name="Common.Image.Grayscale" xml:space="preserve">
+    <value>ЧБ</value>
+  </data>
+  <data name="Common.Image.AlphaChannel" xml:space="preserve">
+    <value>Альфа-канал</value>
+  </data>
+  <data name="Common.Image.Format" xml:space="preserve">
+    <value>Формат</value>
   </data>
   <data name="Common.Image.Width" xml:space="preserve">
     <value>Ширина</value>

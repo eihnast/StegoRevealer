@@ -176,7 +176,7 @@ Scientific Advisor: V. G. Sidorenko</value>
     <value>Chi-Square Attack Method</value>
   </data>
   <data name="Methods.ComplexMethod" xml:space="preserve">
-    <value>Comprehensive Steganalysis Method</value>
+    <value>SR-CA (Comprehensive Steganalysis Method)</value>
   </data>
   <data name="Methods.FanMethod" xml:space="preserve">
     <value>Fast Additive Noise (HCF-COM) Method</value>
@@ -218,7 +218,7 @@ Scientific Advisor: V. G. Sidorenko</value>
     <value>Parameters</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>LSB Embedding Detected by Comprehensive Steganalysis</value>
+    <value>LSB Embedding According to SR-CA (Comprehensive Steganalysis)</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>Cannot Determine</value>
@@ -516,6 +516,30 @@ Scientific Advisor: V. G. Sidorenko</value>
   </data>
   <data name="SettingsTab.Language" xml:space="preserve">
     <value>Language</value>
+  </data>
+  <data name="SettingsTab.Theme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="SettingsTab.Theme.System" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="SettingsTab.Theme.Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="SettingsTab.Theme.Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Common.Image.Colors" xml:space="preserve">
+    <value>Colors</value>
+  </data>
+  <data name="Common.Image.Grayscale" xml:space="preserve">
+    <value>Grayscale</value>
+  </data>
+  <data name="Common.Image.AlphaChannel" xml:space="preserve">
+    <value>Alpha channel</value>
+  </data>
+  <data name="Common.Image.Format" xml:space="preserve">
+    <value>Format</value>
   </data>
   <data name="Common.Image.Width" xml:space="preserve">
     <value>Width</value>

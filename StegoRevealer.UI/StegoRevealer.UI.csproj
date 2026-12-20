@@ -26,6 +26,7 @@
 		<PackageReference Include="DynamicData" />
 		<PackageReference Include="ReactiveUI.Avalonia" />
 		<PackageReference Include="System.Reactive" />
+		<PackageReference Include="Tmds.DBus.Protocol" />
 	</ItemGroup>
 
 	<ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows')) Or '$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-x86'">

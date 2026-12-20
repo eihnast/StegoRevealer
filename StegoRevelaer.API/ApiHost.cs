@@ -95,20 +95,24 @@ public class ApiHost
         {
             if (App is not null)
             {
-                if (_shutdownWaitTask is not null)
+                try
                 {
-                    _apiCts?.Cancel();
-                    await _shutdownWaitTask.ConfigureAwait(false);
+                    if (_shutdownWaitTask is not null)
+                    {
+                        _apiCts?.Cancel();
+                        await _shutdownWaitTask.ConfigureAwait(false);  // WaitForShutdownAsync вызовет StopAsync
+                    }
+                    else
+                    {
+                        await App.StopAsync().ConfigureAwait(false);
+                    }
+                }
+                finally
+                {
                     _shutdownWaitTask = null;
-                    // StopAsync выполнится WaitForShutdownAsync-ом
+                    await App.DisposeAsync().ConfigureAwait(false);
+                    App = null;
                 }
-                else
-                {
-                    await App.StopAsync().ConfigureAwait(false);
-                }
-
-                await App.DisposeAsync().ConfigureAwait(false);
-                App = null;
             }
         }
         finally
