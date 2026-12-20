@@ -1,4 +1,50 @@
 <Project>
+	<!-- Автообновление версий у приложений и библиотек, для которых оно включено в .csproj -->
+	<PropertyGroup Condition="'$(AutoIncrementVersion)' == 'true'">
+		<!-- Передавать сборку в MSBuild и при отсутствии изменений в коде (Visual Studio) -->
+		<DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+	</PropertyGroup>
+
+	<!-- При восстановлении пакетов NuGet нужны новые версии зависимостей между проектами.
+		 При сборке без восстановления рассчитываем их перед BeforeBuild.
+		 В PublishAll версии уже обновлены один раз для обеих платформ. -->
+	<Target Name="SetBuildVersion" BeforeTargets="_GenerateRestoreProjectSpec;BeforeBuild" DependsOnTargets="InitializeSourceControlInformation"
+			Condition="'$(AutoIncrementVersion)' == 'true' And '$(SkipVersionUpdate)' != 'true'
+				And '$(DesignTimeBuild)' != 'true' And '$(NoBuild)' != 'true'
+				And '$(CI)' != 'true' And '$(ContinuousIntegrationBuild)' != 'true'">
+		<PropertyGroup Condition="('$(SourceBranchName)' == 'refs/heads/develop' And ('$(Configuration)' == 'Debug' Or '$(Configuration)' == 'Release'))
+							   Or ('$(SourceBranchName)' == 'refs/heads/main' And '$(Configuration)' == 'Release')">
+			<_BuildDateTime>$([System.DateTime]::UtcNow.ToString('yy.M-HHmm'))</_BuildDateTime>
+			<_YearMonth>$(_BuildDateTime.Split('-')[0])</_YearMonth>
+			<_Time>$(_BuildDateTime.Split('-')[1])</_Time>
+
+			<!-- Как в Automatic Versions, у пакета, сборки и файла независимые счётчики -->
+			<_OldVersion>$(Version)</_OldVersion>
+			<_OldAssemblyVersion>$(AssemblyVersion)</_OldAssemblyVersion>
+			<_OldFileVersion>$(FileVersion)</_OldFileVersion>
+			<Version>$(_YearMonth).$([MSBuild]::Add($(Version.Split('.')[2]), 1))</Version>
+			<PackageVersion>$(Version)</PackageVersion>
+			<AssemblyVersion>$(_YearMonth).$([MSBuild]::Add($(AssemblyVersion.Split('.')[2]), 1)).$(_Time)</AssemblyVersion>
+			<FileVersion>$(_YearMonth).$([MSBuild]::Add($(FileVersion.Split('.')[2]), 1)).$(_Time)</FileVersion>
+		</PropertyGroup>
+	</Target>
+
+	<UsingTask TaskName="SaveProjectVersion" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+		<Task>
+			<Code Type="Class" Language="cs" Source="$(MSBuildThisFileDirectory)Build\SaveProjectVersion.cs" />
+		</Task>
+	</UsingTask>
+
+	<!-- В сам проект записываем версии только после его успешной сборки -->
+	<Target Name="SaveBuildVersion" AfterTargets="Build" Condition="'$(_OldVersion)' != ''">
+		<ItemGroup>
+			<_VersionField Include="Version" OldValue="$(_OldVersion)" NewValue="$(Version)" />
+			<_VersionField Include="AssemblyVersion" OldValue="$(_OldAssemblyVersion)" NewValue="$(AssemblyVersion)" />
+			<_VersionField Include="FileVersion" OldValue="$(_OldFileVersion)" NewValue="$(FileVersion)" />
+		</ItemGroup>
+		<SaveProjectVersion ProjectFile="$(MSBuildProjectFullPath)" Fields="@(_VersionField)" />
+	</Target>
+
 	<Target Name="ExcludeExtraPublishFiles" AfterTargets="ComputeResolvedFilesToPublishList"
 			Condition="'$(PublishProfileImported)' == 'true' And ('$(PublishProfileName)' == 'win64' Or '$(PublishProfileName)' == 'lin64')">
 		<ItemGroup>
