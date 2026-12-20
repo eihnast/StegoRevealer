@@ -11,12 +11,12 @@
 		<DebugType>embedded</DebugType>
 		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
 
-		<Version>26.12.64</Version>
+		<Version>26.12.65</Version>
 		<Title>Stego Revealer Decision Module</Title>
 		<Authors>Iaroslav Grachev</Authors>
 		<Description>Модуль принятия решений комплексного стегоанализа Stego Revealer</Description>
-		<FileVersion>26.12.64.1832</FileVersion>
-		<AssemblyVersion>26.12.64.1832</AssemblyVersion>
+		<FileVersion>26.12.65.1123</FileVersion>
+		<AssemblyVersion>26.12.65.1123</AssemblyVersion>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
