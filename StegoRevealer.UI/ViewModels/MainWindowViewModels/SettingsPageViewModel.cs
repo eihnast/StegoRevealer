@@ -35,6 +35,11 @@ public class SettingsPageViewModel : MainWindowViewModelBaseChild
 
     public void OpenLogsFolder()
     {
-        CommonTools.OpenExplorerFolder(Common.Tools.GetOrCreateTempDirPath());
+        CommonTools.OpenExplorerFolder(Common.Tools.GetOrCreateLogsDirPath());
+    }
+
+    public void OpenConfigurationFolder()
+    {
+        CommonTools.OpenExplorerFolder(Common.Tools.GetOrCreateConfigurationDirPath());
     }
 }

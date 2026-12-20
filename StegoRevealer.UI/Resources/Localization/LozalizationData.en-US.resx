@@ -196,6 +196,15 @@ Scientific Advisor: V. G. Sidorenko</value>
   <data name="SettingsTab.Logging" xml:space="preserve">
     <value>Logging</value>
   </data>
+  <data name="SettingsTab.OpenLogsFolder" xml:space="preserve">
+    <value>Open logs folder</value>
+  </data>
+  <data name="SettingsTab.ConfigurationFiles" xml:space="preserve">
+    <value>Configuration files</value>
+  </data>
+  <data name="SettingsTab.OpenConfigurationFolder" xml:space="preserve">
+    <value>Open configuration folder</value>
+  </data>
   <data name="Tabs.Analyzer" xml:space="preserve">
     <value>Steganalyzer</value>
   </data>
@@ -218,7 +227,7 @@ Scientific Advisor: V. G. Sidorenko</value>
     <value>Analysis Not Performed</value>
   </data>
   <data name="AnalyzerTab.Results.CsaMethodTitle" xml:space="preserve">
-    <value>Embedding Rate Evaluation (Chi-Square Method)</value>
+    <value>Embedding Rate Evaluation (Chi-Square Attack)</value>
   </data>
   <data name="AnalyzerTab.Results.RsMethodTitle" xml:space="preserve">
     <value>Embedding Rate Evaluation (RS Method)</value>
@@ -359,7 +368,7 @@ Scientific Advisor: V. G. Sidorenko</value>
     <value>Result of Joint Decision Method (CSA + RS)</value>
   </data>
   <data name="Params.Csa.Title" xml:space="preserve">
-    <value>Chi-Square Analysis Parameters</value>
+    <value>Chi-Square Attack Parameters</value>
   </data>
   <data name="Params.Rs.Title" xml:space="preserve">
     <value>RS Analysis Parameters</value>

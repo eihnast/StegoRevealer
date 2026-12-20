@@ -1,7 +1,7 @@
 using System;
 using StegoRevealer.Common;
+using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -13,7 +13,6 @@ namespace StegoRevealer.UI.Views.MainWindowViews;
 public partial class ApiLauncherView : UserControl
 {
     private ApiLauncherViewModel _vm = null!;
-    private ScrollViewer? _logsScrollViewer;
     private bool _logScrollPending;
 
     public ApiLauncherView()
@@ -21,7 +20,7 @@ public partial class ApiLauncherView : UserControl
         InitializeComponent();
 
         base.Loaded += ApiLauncherView_Loaded;
-        LogsTb.TemplateApplied += LogsTb_TemplateApplied;
+        LogsTb.PropertyChanged += LogsTb_PropertyChanged;
     }
 
     private void ApiLauncherView_Loaded(object? sender, RoutedEventArgs e)
@@ -88,13 +87,11 @@ public partial class ApiLauncherView : UserControl
         });
     }
 
-    private void LogsTb_TemplateApplied(object? sender, TemplateAppliedEventArgs e)
+    private void LogsTb_PropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        _logsScrollViewer = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
-        QueueLogScroll();
+        if (e.Property == TextBlock.TextProperty)
+            QueueLogScroll();
     }
-
-    private void LogsTb_TextChanged(object? sender, TextChangedEventArgs e) => QueueLogScroll();
 
     private void QueueLogScroll()
     {
@@ -106,7 +103,7 @@ public partial class ApiLauncherView : UserControl
         {
             _logScrollPending = false;
             if (IsLoaded)
-                _logsScrollViewer?.ScrollToEnd();
+                LogsScrollViewer.ScrollToEnd();
         }, DispatcherPriority.Background);
     }
 }

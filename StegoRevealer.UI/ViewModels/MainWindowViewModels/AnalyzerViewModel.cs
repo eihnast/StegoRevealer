@@ -438,7 +438,7 @@ public class AnalyzerViewModel : MainWindowViewModelBaseChild
                 {
                     var chiParamsDto = receivedParameters.Parameters as IParamsDto<ChiSquareParameters>;
                     chiParamsDto?.FillParameters(ref _chiSquareParameters);
-                    CommonLogger.LogInfo("Received ChiSquare method parameters are: \n" + Common.Tools.GetFormattedJson(receivedParameters.Parameters as ChiSqrParamsDto));
+                    CommonLogger.LogInfo("Received Chi-Square Attack method parameters are: \n" + Common.Tools.GetFormattedJson(receivedParameters.Parameters as ChiSqrParamsDto));
                 }
                 break;
             case AnalysisMethod.RegularSingular:

@@ -9,7 +9,7 @@ public class Logger : IDisposable
     public void Log(string message, Constants.LogMessageType type, bool lineFeed = true) => LogInner(message, type, lineFeed);
 
 
-    private Stopwatch _timer = Stopwatch.StartNew();
+    private readonly Stopwatch _timer = Stopwatch.StartNew();
 
     public string LogName { get; private set; } = string.Empty;
     public string FileSuffix { get; set; } = string.Empty;
@@ -55,15 +55,27 @@ public class Logger : IDisposable
 
         try
         {
-            string tempDir = Tools.GetOrCreateTempDirPath();
+            string logsDir = Tools.GetOrCreateLogsDirPath();
+            string suffix = string.IsNullOrEmpty(FileSuffix) ? string.Empty : $"_{FileSuffix}";
 
-            LogName = $"sr_log{(string.IsNullOrEmpty(FileSuffix) ? "" : $"_{FileSuffix}")}_{DateTime.Now:yy-MM-dd-HH-mm-ss}.log";
-            string logPath = Path.Combine(tempDir, LogName);
+            for (int i = 0; i < 5; i++)
+            {
+                string logName = $"sr_log{suffix}_{Random.Shared.Next(10_000_000, 100_000_000)}_{DateTime.Now:yy-MM-dd-HH-mm-ss}.log";
+                string logPath = Path.Combine(logsDir, logName);
 
-            _logWriter = new StreamWriter(logPath, append: false);
-            _logWasCreated = true;
-
-            _timer = Stopwatch.StartNew();
+                try
+                {
+                    _logWriter = new StreamWriter(File.Open(logPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read));
+                    LogName = logName;
+                    _logWasCreated = true;
+                    _timer.Restart();
+                    return;
+                }
+                catch (IOException) when (File.Exists(logPath))
+                {
+                    // При совпадении имён логов нескольких экземпляров приложения пробуем другое имя
+                }
+            }
         }
         catch
         {

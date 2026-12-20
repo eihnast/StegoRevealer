@@ -1,6 +1,10 @@
 ﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.VisualTree;
 using StegoRevealer.Common;
 using StegoRevealer.UI.Tools;
 using StegoRevealer.UI.ViewModels;
@@ -14,6 +18,22 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        Window.PointerPressedEvent.AddClassHandler<Window>(Window_PointerPressed, RoutingStrategies.Tunnel);
+    }
+
+    private static void Window_PointerPressed(Window window, PointerPressedEventArgs e)
+    {
+        // Сбрасываем фокус при нажатии на свободное место окна
+        if (e.Source is not Visual source || !e.GetCurrentPoint(window).Properties.IsLeftButtonPressed)
+            return;
+
+        for (Visual? element = source; element is not null && element != window; element = element.GetVisualParent())
+        {
+            if (element is InputElement { Focusable: true })
+                return;
+        }
+
+        window.FocusManager?.Focus(null);
     }
 
     public override void OnFrameworkInitializationCompleted()

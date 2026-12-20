@@ -158,7 +158,7 @@
 
 Métodos de esteganálisis disponibles:
     - Método integral de esteganálisis;
-    - Ataque de ji-cuadrado (CSA);
+    - Chi-Square Attack (CSA);
     - Análisis RS (Regular-Singular);
     - Análisis de pares de muestras (SPA);
     - Método de ruido aditivo rápido (FAN, HCF-COM);
@@ -173,7 +173,7 @@ Desarrollador: Iaroslav Grachev
 Director científico: V. G. Sidorenko</value>
   </data>
   <data name="Methods.ChiSqrMethod" xml:space="preserve">
-    <value>Método ji-cuadrado (ataque Chi-Square)</value>
+    <value>Método Chi-Square Attack</value>
   </data>
   <data name="Methods.ComplexMethod" xml:space="preserve">
     <value>Método de esteganálisis integral</value>
@@ -195,6 +195,15 @@ Director científico: V. G. Sidorenko</value>
   </data>
   <data name="SettingsTab.Logging" xml:space="preserve">
     <value>Registro</value>
+  </data>
+  <data name="SettingsTab.OpenLogsFolder" xml:space="preserve">
+    <value>Abrir la carpeta de registros</value>
+  </data>
+  <data name="SettingsTab.ConfigurationFiles" xml:space="preserve">
+    <value>Archivos de configuración</value>
+  </data>
+  <data name="SettingsTab.OpenConfigurationFolder" xml:space="preserve">
+    <value>Abrir la carpeta de configuración</value>
   </data>
   <data name="Tabs.Analyzer" xml:space="preserve">
     <value>Esteganálisis</value>
@@ -218,7 +227,7 @@ Director científico: V. G. Sidorenko</value>
     <value>No se realizó análisis</value>
   </data>
   <data name="AnalyzerTab.Results.CsaMethodTitle" xml:space="preserve">
-    <value>Evaluación de la tasa de inserción por el método ji-cuadrado</value>
+    <value>Evaluación de la tasa de inserción por el método Chi-Square Attack</value>
   </data>
   <data name="AnalyzerTab.Results.RsMethodTitle" xml:space="preserve">
     <value>Evaluación de la tasa de inserción por el método RS</value>
@@ -359,7 +368,7 @@ Director científico: V. G. Sidorenko</value>
     <value>Resultado del método de conclusión conjunta (CSA + RS)</value>
   </data>
   <data name="Params.Csa.Title" xml:space="preserve">
-    <value>Parámetros del análisis ji-cuadrado (CSA)</value>
+    <value>Parámetros del método Chi-Square Attack (CSA)</value>
   </data>
   <data name="Params.Rs.Title" xml:space="preserve">
     <value>Parámetros del análisis RS</value>

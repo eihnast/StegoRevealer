@@ -158,7 +158,7 @@
 
 طرق التحليل الإخفائي المتاحة:
     - طريقة التحليل الإخفائي الشامل;
-    - هجوم كاي-تربيع (CSA);
+    - طريقة Chi-Square Attack (CSA)؛
     - تحليل RS (Regular-Singular);
     - تحليل أزواج العينات (SPA);
     - طريقة الضوضاء المضافة السريعة (FAN, HCF-COM);
@@ -173,7 +173,7 @@
 المشرف العلمي: ف. ج. سيدورينكو</value>
   </data>
   <data name="Methods.ChiSqrMethod" xml:space="preserve">
-    <value>طريقة كاي-تربيع (هجوم Chi-Square)</value>
+    <value>طريقة Chi-Square Attack</value>
   </data>
   <data name="Methods.ComplexMethod" xml:space="preserve">
     <value>طريقة التحليل الإخفائي الشامل</value>
@@ -195,6 +195,15 @@
   </data>
   <data name="SettingsTab.Logging" xml:space="preserve">
     <value>تسجيل الأحداث</value>
+  </data>
+  <data name="SettingsTab.OpenLogsFolder" xml:space="preserve">
+    <value>فتح مجلد السجلات</value>
+  </data>
+  <data name="SettingsTab.ConfigurationFiles" xml:space="preserve">
+    <value>ملفات الإعدادات</value>
+  </data>
+  <data name="SettingsTab.OpenConfigurationFolder" xml:space="preserve">
+    <value>فتح مجلد الإعدادات</value>
   </data>
   <data name="Tabs.Analyzer" xml:space="preserve">
     <value>محلل إخفاء</value>
@@ -218,7 +227,7 @@
     <value>لم يتم إجراء التحليل</value>
   </data>
   <data name="AnalyzerTab.Results.CsaMethodTitle" xml:space="preserve">
-    <value>تقييم معدل الإدراج بطريقة كاي-تربيع (Chi-Square)</value>
+    <value>تقييم معدل الإدراج بطريقة Chi-Square Attack</value>
   </data>
   <data name="AnalyzerTab.Results.RsMethodTitle" xml:space="preserve">
     <value>تقييم معدل الإدراج بطريقة RS</value>
@@ -359,7 +368,7 @@
     <value>نتيجة طريقة الاستنتاج المشترك (CSA + RS)</value>
   </data>
   <data name="Params.Csa.Title" xml:space="preserve">
-    <value>معلمات تحليل كاي-تربيع (CSA)</value>
+    <value>معلمات طريقة Chi-Square Attack (CSA)</value>
   </data>
   <data name="Params.Rs.Title" xml:space="preserve">
     <value>معلمات تحليل RS</value>

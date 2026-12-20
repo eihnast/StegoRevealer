@@ -30,9 +30,14 @@ public partial class SettingsPageView : UserControl
         VersionValue.Text = CommonTools.GetAppVersion();
     }
 
-    private void OpenLogsFolderBtn_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private void OpenLogsFolderBtn_Click(object? sender, RoutedEventArgs e)
     {
         _vm.OpenLogsFolder();
+    }
+
+    private void OpenConfigurationFolderBtn_Click(object? sender, RoutedEventArgs e)
+    {
+        _vm.OpenConfigurationFolder();
     }
 
     private void SettingsLanguageComboBox_SelectionChanged(object? sender, Avalonia.Controls.SelectionChangedEventArgs e)

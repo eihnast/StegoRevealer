@@ -16,7 +16,7 @@ public static class CommandLineParser
         var filenamesArgument = new Argument<string[]>(name: "filenames") { Description = "Пути к анализируемым изображениям", Arity = ArgumentArity.OneOrMore };
         saCommand.Arguments.Add(filenamesArgument);
 
-        var chiMethodOption = new Option<bool>(name: "--chi") { Description = "Выполнить стегоанализ методом оценки по критерию Хи-квадрат", DefaultValueFactory = res => false, Arity = ArgumentArity.Zero };
+        var chiMethodOption = new Option<bool>(name: "--chi") { Description = "Выполнить стегоанализ методом Chi-Square Attack", DefaultValueFactory = res => false, Arity = ArgumentArity.Zero };
         chiMethodOption.Aliases.Add("-c");
         saCommand.Options.Add(chiMethodOption);
         var rsMethodOption = new Option<bool>(name: "--rs") { Description = "Выполнить стегоанализ методом Regular-Singular", DefaultValueFactory = res => false, Arity = ArgumentArity.Zero };
@@ -25,7 +25,7 @@ public static class CommandLineParser
         var kzhaMethodOption = new Option<bool>(name: "--kzha") { Description = "Выполнить стегоанализ реверсивным методом анализа скрытия по Коха-Жао", DefaultValueFactory = res => false, Arity = ArgumentArity.Zero };
         kzhaMethodOption.Aliases.Add("-k");
         saCommand.Options.Add(kzhaMethodOption);
-        var allMethodsOption = new Option<bool>(name: "--all") { Description = "Выполнить Хи-квадрат, RS, анализ Коха-Жао, расчёт статистик и комплексную оценку (также по умолчанию)", Arity = ArgumentArity.Zero };
+        var allMethodsOption = new Option<bool>(name: "--all") { Description = "Выполнить Chi-Square Attack, RS, анализ Коха-Жао, расчёт статистик и комплексную оценку (также по умолчанию)", Arity = ArgumentArity.Zero };
         saCommand.Options.Add(allMethodsOption);
 
         saCommand.SetAction((parseResult, cancellationToken) =>

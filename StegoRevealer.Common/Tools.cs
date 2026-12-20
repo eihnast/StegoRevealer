@@ -27,29 +27,29 @@ public static class Tools
         });
     }
 
-    private static string SavedTempPath = string.Empty;
-    private static readonly object _tempPathLock = new object();
+    private static readonly string TempRootPath = Path.Combine(Path.GetTempPath(), "StegoRevealer");
+    private static readonly object _configPathLock = new object();
+
+    public static string GetOrCreateLogsDirPath() => Directory.CreateDirectory(TempRootPath).FullName;
 
     public static string GetOrCreateTempDirPath()
     {
-        lock (_tempPathLock)
-        {
-            if (string.IsNullOrEmpty(SavedTempPath))
-                SavedTempPath = Path.Combine(Path.GetTempPath(), "StegoRevealer", Environment.ProcessId.ToString());
-            Directory.CreateDirectory(SavedTempPath);
-            return SavedTempPath;
-        }
+        // Временные файлы каждого экземпляра приложения храним отдельно
+        string directory = Path.Combine(TempRootPath, "Files", Environment.ProcessId.ToString());
+        return Directory.CreateDirectory(directory).FullName;
+    }
+
+    public static string GetOrCreateConfigurationDirPath()
+    {
+        string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StegoRevealer");
+        return Directory.CreateDirectory(directory).FullName;
     }
 
     public static string GetConfigurationFilePath(string fileName)
     {
-        lock (_tempPathLock)
+        lock (_configPathLock)
         {
-            string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StegoRevealer");
-
-            Directory.CreateDirectory(directory);
-
-            string path = Path.Combine(directory, fileName);
+            string path = Path.Combine(GetOrCreateConfigurationDirPath(), fileName);
 
             if (!File.Exists(path))
             {
