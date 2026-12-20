@@ -2,6 +2,7 @@
   <Folder Name="/Src/">
     <File Path=".github/workflows/dotnet-desktop.yml" />
     <File Path=".gitignore" />
+    <File Path="Build/SaveProjectVersion.cs" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Build.targets" />
     <File Path="Directory.Packages.props" />
