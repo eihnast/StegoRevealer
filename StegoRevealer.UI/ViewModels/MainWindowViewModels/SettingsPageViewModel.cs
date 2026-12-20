@@ -1,9 +1,9 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using System.Reactive;
-using System.Reflection;
 using ReactiveUI;
 using StegoRevealer.Common;
+using StegoRevealer.Common.Entities.AppConfig;
 using StegoRevealer.UI.Tools;
 using StegoRevealer.UI.Tools.MvvmTools;
 using StegoRevealer.UI.ViewModels.BaseViewModels;
@@ -24,6 +24,21 @@ public class SettingsPageViewModel : MainWindowViewModelBaseChild
         }
     }
 
+    public int SelectedThemeIndex
+    {
+        get => (int)Configurator.Settings.Theme;
+        set
+        {
+            if (value < 0 || value == SelectedThemeIndex)
+                return;
+
+            Configurator.Settings.Theme = (AppTheme)value;
+            (App.Current as App)?.ApplyTheme();
+            Configurator.SaveConfig();
+            this.RaisePropertyChanged();
+        }
+    }
+
     public List<string> Languages { get; } = Constants.Languages.Select(x => x.Value).ToList();
 
 
@@ -35,6 +50,11 @@ public class SettingsPageViewModel : MainWindowViewModelBaseChild
 
     public void OpenLogsFolder()
     {
-        CommonTools.OpenExplorerFolder(Common.Tools.GetOrCreateTempDirPath());
+        CommonTools.OpenExplorerFolder(Common.Tools.GetOrCreateLogsDirPath());
+    }
+
+    public void OpenConfigurationFolder()
+    {
+        CommonTools.OpenExplorerFolder(Common.Tools.GetOrCreateConfigurationDirPath());
     }
 }

@@ -16,61 +16,32 @@
 	<Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
 		<!-- Внутренняя сетка -->
 		<Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="15"
-			  ColumnDefinitions="*,20,*" RowDefinitions="*,80">
+			  ColumnDefinitions="*,20,*" RowDefinitions="*,56">
 
 			<!-- Левая панель выбора изображения -->
 			<Grid Grid.Column="0" Grid.Row="0" VerticalAlignment="Top">
 				<Grid.RowDefinitions>
-					<RowDefinition Height="*" MinHeight="40"/>
-					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto" MinHeight="32"/>
+					<RowDefinition Height="*"/>
 					<RowDefinition Height="Auto"/>
 				</Grid.RowDefinitions>
 
 				<DockPanel Grid.Row="0" HorizontalAlignment="Stretch" LastChildFill="True">
 					<Button Name="LoadImageButton" Content="{Binding L[Common.ChooseImage]}"
 							DockPanel.Dock="Left"
-							Height="40" Padding="15 0" Margin="0"
-							VerticalAlignment="Top" HorizontalAlignment="Stretch"
-							HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+							Classes="ChooseImageBtn"
 							Click="LoadImageButton_Click"/>
-					<TextBox Name="ImagePathLabel" Text="{Binding Path=ImagePath}"
-							 DockPanel.Dock="Left" HorizontalContentAlignment="Stretch"
-							 Classes="ImagePathTb" IsEnabled="False"
-							 HorizontalAlignment="Stretch"
-							 ToolTip.Placement="Bottom" ToolTip.ShowOnDisabled="{Binding Path=HasLoadedImage}">
-						<ToolTip.Tip>
-							<StackPanel>
-								<TextBlock FontSize="15" Text="{Binding Path=ImagePath}"/>
-							</StackPanel>
-						</ToolTip.Tip>
-					</TextBox>
+					<Grid DockPanel.Dock="Left">
+						<TextBlock Classes="FilePath" Text="{Binding L[Common.ImageNotSelected]}" IsVisible="{Binding !HasLoadedImage}"/>
+						<TextBlock Name="ImagePathLabel" Classes="FilePath" Text="{Binding ImagePath}"
+								   IsVisible="{Binding HasLoadedImage}" ToolTip.Tip="{Binding ImagePath}" ToolTip.Placement="Bottom"/>
+					</Grid>
 				</DockPanel>
 				<Image Name="ImagePreview" Grid.Row="1" Source="{Binding Path=DrawnImageSource}"
-					   Margin="10"
-					   MaxWidth="{Binding Path=ImagePreviewMaxWidth}"
-					   MaxHeight="{Binding Path=ImagePreviewMaxHeight}"/>
-				<DockPanel Grid.Row="2" HorizontalAlignment="Center" IsVisible="{Binding Path=HasLoadedImage}">
-					<TextBox Text="{Binding L[Common.Image.Width], StringFormat='{}{0}:'}"
-							 DockPanel.Dock="Left" HorizontalContentAlignment="Stretch"
-							 Classes="ImagePathTb" IsEnabled="False"
-							 FontStyle="Normal"
-							 HorizontalAlignment="Stretch"/>
-					<TextBox Name="ImageWidthValue" Text="{Binding Path=CurrentImageWidth}"
-							 DockPanel.Dock="Left" HorizontalContentAlignment="Stretch"
-							 Classes="ImagePathTb" IsEnabled="False"
-							 FontStyle="Normal"
-							 HorizontalAlignment="Stretch"/>
-					<TextBox Text="{Binding L[Common.Image.Height], StringFormat='{}{0}:'}" Margin="30 0 0 0"
-							 DockPanel.Dock="Left" HorizontalContentAlignment="Stretch"
-							 Classes="ImagePathTb" IsEnabled="False"
-							 FontStyle="Normal"
-							 HorizontalAlignment="Stretch"/>
-					<TextBox Name="ImageHeightValue" Text="{Binding Path=CurrentImageHeight}"
-							 DockPanel.Dock="Left" HorizontalContentAlignment="Stretch"
-							 Classes="ImagePathTb" IsEnabled="False"
-							 FontStyle="Normal"
-							 HorizontalAlignment="Stretch"/>
-				</DockPanel>
+					   Margin="0 8" Stretch="Uniform"/>
+				<ContentControl Grid.Row="2" Content="{Binding}" IsVisible="{Binding Path=HasLoadedImage}"
+								ContentTemplate="{StaticResource ImageInfoTemplate}"
+								HorizontalContentAlignment="Center" Margin="0 0 0 5"/>
 			</Grid>
 			<!-- / Левая панель выбора изображения -->
 
@@ -81,30 +52,24 @@
 				
 				<!-- Экспандер выбора методов -->
 				<Expander Name="MethodsExpander" Header="{Binding L[AnalyzerTab.MethodsExpander]}"
-						  Classes="RightPanelMethodsExpander"
+						  Classes="RightPanelExpander" Classes.locked="{Binding !HasResults}"
 						  IsExpanded="{Binding Path=IsMethodsOpened}"
 						  Expanded="MethodsExpander_Expanded"
-						  Collapsed="MethodsExpander_Collapsed"
 						  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
 						  VerticalContentAlignment="Stretch"
 						  RelativePanel.AlignTopWithPanel="True"
 						  RelativePanel.AlignRightWithPanel="True"
 						  RelativePanel.AlignLeftWithPanel="True"
 						  IsEnabled="True">
-					<Grid ColumnDefinitions="*" RowDefinitions="50,*">
+					<Grid ColumnDefinitions="*" RowDefinitions="Auto,*">
 
 						<Label Content="{Binding L[AnalyzerTab.UsingMethods]}"
-							   FontFamily="Arial" FontWeight="Bold" FontSize="18"
-							   Foreground="#FFECECEC"
-							   Grid.Column="0" Grid.Row="0"
-							   Padding="0" Margin="5"
-							   VerticalAlignment="Center" HorizontalAlignment="Center"
-							   Background="{x:Null}" BorderBrush="{x:Null}"/>
+							   Grid.Column="0" Grid.Row="0" Classes="ParamsTitle"/>
 
 						<!-- Сетка методов для выбора -->
 						<Grid Name="MethodsSelectGrid" IsEnabled="{Binding Path=HasLoadedImage}"
 							  Grid.Column="0" Grid.Row="1"
-							  Margin="20 10 20 10"
+							  Margin="0 0 0 6"
 							  ColumnDefinitions="*,100" RowDefinitions="30,30,30,30,30,30,30,30">
 
 							<CheckBox Name="IsComplexMethodChecked" Content="{Binding L[Methods.ComplexMethod]}"
@@ -189,10 +154,9 @@
 						   RelativePanel.AlignLeftWithPanel="True"/>
 
 				<!-- Экспандер результатов -->
-				<Expander Name="ResultsExpander" Header="{Binding L[AnalyzerTab.ResultsExpander]}"
+				<Expander Name="ResultsExpander" Classes="RightPanelExpander" Header="{Binding L[AnalyzerTab.ResultsExpander]}"
 						  IsExpanded="{Binding Path=!IsMethodsOpened}"
 						  Expanded="ResultsExpander_Expanded"
-						  Collapsed="ResultsExpander_Collapsed"
 						  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
 						  VerticalContentAlignment="Stretch"
 						  RelativePanel.AlignBottomWithPanel="True"
@@ -203,15 +167,12 @@
 						<DockPanel HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
 								   LastChildFill="False">
 							
-							<DockPanel Name="AutoDetectionResultBlock" DockPanel.Dock="Top"
-									   LastChildFill="True">
+							<WrapPanel Name="AutoDetectionResultBlock" DockPanel.Dock="Top" ItemSpacing="10">
 								<TextBlock Name="AutoDetectionResultDesc" Text="{Binding L[AnalyzerTab.Results.ComplexMethodTitle], StringFormat='{}{0}:'}"
-										 TextAlignment="Left" Height="25" DockPanel.Dock="Left" Padding="0 0 5 0"
-										 HorizontalAlignment="Stretch"/>
+										   MinHeight="25" TextWrapping="Wrap"/>
 								<TextBlock Name="AutoDetectionResultValue" Text="{Binding L[AnalyzerTab.Results.UndefinedResult]}"
-										   TextAlignment="Left" Height="25" Margin="10 0 0 0" Padding="10 0 0 0"
-										   DockPanel.Dock="Left"/>
-							</DockPanel>
+										   MinHeight="25" TextWrapping="Wrap"/>
+							</WrapPanel>
 
 							<DockPanel DockPanel.Dock="Top">
 								<Grid RowDefinitions="*,*" ColumnDefinitions="4*,*"
@@ -487,11 +448,8 @@
 			<!-- / Правая панель выбора методов и результатов -->
 
 			<Button Name="StartAnalysis" Content="{Binding L[Common.Start]}"
-					FontSize="24" FontWeight="Bold"
+					Classes="StartBtn"
 					Grid.Column="0" Grid.Row="1" Grid.ColumnSpan="3"
-					MinHeight="50" Padding="100 15" Margin="0 15 0 0"
-					HorizontalAlignment="Center"
-					HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
 					Click="StartAnalysis_Click" IsEnabled="{Binding Path=HasLoadedImage}"/>
 		</Grid>
 		<!-- / Внутренняя сетка -->
@@ -501,8 +459,8 @@
 				HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
 			<Grid>
 				<ProgressBar IsIndeterminate="True" Width="400" Height="40"
-							 Background="{StaticResource ResourceKey=SrDarkLight}" Foreground="{StaticResource ResourceKey=SrDark}"
-							 BorderBrush="#000000" BorderThickness="1"
+							 Background="{DynamicResource SrButton}" Foreground="{DynamicResource SrBackground}"
+							 BorderBrush="{DynamicResource SrBorder}" BorderThickness="1"
 							 HorizontalAlignment="Center" VerticalAlignment="Center"/>
 			</Grid>
 		</Border>

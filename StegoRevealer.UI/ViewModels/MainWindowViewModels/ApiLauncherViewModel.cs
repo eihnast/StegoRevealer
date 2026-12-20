@@ -24,6 +24,7 @@ public class ApiLauncherViewModel : MainWindowViewModelBaseChild
     private int _pendingCharsNum = 0;  // Сколько символов ещё не запушили
     private int _droppedLinesNum = 0;  // Количество удалённых при переполнении очереди
     private Task? _launchTask;  // Задача запуска API
+    private Task? _stopTask;    // Задача остановки API
 
     private readonly StringBuilder _logsSb = new();
     private readonly DispatcherTimer _flushTimer;
@@ -206,6 +207,12 @@ public class ApiLauncherViewModel : MainWindowViewModelBaseChild
 
     public Task LaunchApi()
     {
+        if (_stopTask is { IsCompleted: false })
+            return _stopTask;
+        if (_launchTask is not null && (!_launchTask.IsCompleted || IsApiLaunched))
+            return _launchTask;
+
+        _stopTask = null;
         _launchTask = LaunchApiInner();
         return _launchTask;
     }
@@ -239,15 +246,30 @@ public class ApiLauncherViewModel : MainWindowViewModelBaseChild
         }
     }
 
-    public async Task StopApi()
+    // Если окно закрыли во время остановки по кнопке, дожидаемся той же операции
+    public Task StopApi() => _stopTask ??= StopApiInner();
+
+    private async Task StopApiInner()
     {
-        if (_launchTask is not null)
-            await _launchTask;
+        try
+        {
+            if (_launchTask is not null)
+                await _launchTask;
 
-        if (_apiHost is not null)
-            await _apiHost.Stop();
+            if (_apiHost is not null)
+                await _apiHost.Stop();
+        }
+        finally
+        {
+            _apiHost = null;
+            _launchTask = null;
+            IsApiLaunched = false;
+        }
+    }
 
-        _apiHost = null;
-        IsApiLaunched = false;
+    public async Task Shutdown()
+    {
+        _flushTimer.Stop();
+        await StopApi();
     }
 }

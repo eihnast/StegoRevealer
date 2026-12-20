@@ -49,6 +49,12 @@ public class KzhaParameters
     };
 
     /// <summary>
+    /// Вычислять все 64 коэффициента ДКП блока<br/>
+    /// Если отключено - вычисляются только коэффициенты для пар из AnalysisCoeffs и их симметричные
+    /// </summary>
+    public bool CalculateAllDctCoeffs { get; set; } = false;
+
+    /// <summary>
     /// Возвращает линейный размер блока матрицы ДКП
     /// </summary>
     public int BlockSize { get; } = 8;
@@ -80,7 +86,7 @@ public class KzhaParameters
         return ReferenceEquals(Image.GetScImage(), other.Image.GetScImage()) &&
             Channels.SequenceEqual(other.Channels) && Threshold == other.Threshold &&
             CutCoefficient == other.CutCoefficient && SearchMethod == other.SearchMethod &&
-            TraverseType == other.TraverseType &&
+            TraverseType == other.TraverseType && CalculateAllDctCoeffs == other.CalculateAllDctCoeffs &&
             TryToExtract == other.TryToExtract && LoggingCSequences == other.LoggingCSequences &&
             AnalysisCoeffs.Select(p => (p.FirstIndex, p.SecondIndex)).SequenceEqual(
                 other.AnalysisCoeffs.Select(p => (p.FirstIndex, p.SecondIndex)));

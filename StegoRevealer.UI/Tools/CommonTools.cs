@@ -147,9 +147,9 @@ public static class CommonTools
 
     public static SolidColorBrush GetBrush(string resourceName, SolidColorBrush? defaultBrush = null)
     {
-        if (App.Current?.TryFindResource(resourceName, out var notSelectedBrush) ?? false)
+        if (App.Current is { } app && app.TryGetResource(resourceName, app.ActualThemeVariant, out var resource))
         {
-            var brush = notSelectedBrush as SolidColorBrush;
+            var brush = resource as SolidColorBrush;
             if (brush is not null)
                 return brush;
         }

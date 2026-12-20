@@ -85,7 +85,7 @@ public class SteganalysisProcessor
             string decision = Constants.ResultsDefaults.IsHidingDecisionCannotBeCalculated;
             if (complex.MethodSuccessful)
                 decision = (complex.IsHidingDetected ? Constants.ResultsDefaults.Detected : Constants.ResultsDefaults.NotDetected).ToUpperInvariant();
-            outputStr.AppendLine(Constants.ResultsNames.HidingDecisionDetection + " " + decision);
+            outputStr.AppendLine(Common.Tools.AddColon(Constants.ResultsNames.HidingDecisionDetection) + decision);
         }
 
         if (chiRes is not null)

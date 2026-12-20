@@ -9,6 +9,7 @@ namespace StegoRevealer.StegoCore.CommonLib;
 internal sealed class DctCoefficientsCache
 {
     private readonly ImageHandler _image;
+    private bool CalculateAllDctCoeffs { get; init; }
 
     internal DctCoefficientsCache(ImageHandler image)
     {
@@ -22,8 +23,9 @@ internal sealed class DctCoefficientsCache
     internal int BlocksInRow => _image.Width / 8;
     internal int BlocksCount => BlocksInRow * (_image.Height / 8);
 
-    internal static DctCoefficientsCache GetOrCreate(ImageHandler image) => 
-        AnalysisSession.GetOrCreateCachedValue(image.GetScImage(), "dct8", () => new DctCoefficientsCache(image));
+    internal static DctCoefficientsCache GetOrCreate(ImageHandler image, bool calculateAllDctCoeffs) =>
+        AnalysisSession.GetOrCreateCachedValue(image.GetScImage(), ("dct8", calculateAllDctCoeffs),
+            () => new DctCoefficientsCache(image) { CalculateAllDctCoeffs = calculateAllDctCoeffs });
 
     internal void Enrich(IEnumerable<ImgChannel> channels, IEnumerable<ScIndexPair> pairs)
     {
@@ -44,8 +46,10 @@ internal sealed class DctCoefficientsCache
                 var output = missingInCache.Select(_ => new double[BlocksCount]).ToArray();
                 AnalysisParallel.ExecuteInParts(_image.Height / 8, (start, end) =>
                 {
-                    // Идём по строчкам матрицы блоков
+                    var partialDct = CalculateAllDctCoeffs ? null : new PartialDct(missingInCache);
                     var block = new double[8, 8];
+
+                    // Идём по строчкам матрицы блоков
                     for (int by = start; by < end; by++)
                     {
                         AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
@@ -62,7 +66,11 @@ internal sealed class DctCoefficientsCache
                                 }
                             }
 
-                            MathMethods.Dct(block);
+                            if (partialDct is null)
+                                MathMethods.Dct(block);
+                            else
+                                partialDct.Calculate(block);
+
                             for (int k = 0; k < missingInCache.Length; k++)
                                 output[k][by * BlocksInRow + bx] = block[missingInCache[k].Y, missingInCache[k].X];
                         }
@@ -77,11 +85,14 @@ internal sealed class DctCoefficientsCache
         }
     }
 
+    // Значения одного коэффициента ДКП для всех блоков в порядке горизонтального обхода
+    internal ReadOnlySpan<double> GetValues(int channel, int y, int x) => _cachedValues[(channel, y, x)];
+
     // Возвращает сохранённые значения коэффициентов
     internal (double First, double Second) GetPairValues(int channel, int linearBlockIndex, ScIndexPair pair)
     {
-        double first = _cachedValues[(channel, pair.FirstIndex, pair.SecondIndex)][linearBlockIndex];
-        double second = _cachedValues[(channel, pair.SecondIndex, pair.FirstIndex)][linearBlockIndex];
+        double first = GetValues(channel, pair.FirstIndex, pair.SecondIndex)[linearBlockIndex];
+        double second = GetValues(channel, pair.SecondIndex, pair.FirstIndex)[linearBlockIndex];
         return (first, second);
     }
 }

@@ -78,7 +78,7 @@ public class KzhaAnalyser
         result.ExtractedData = null;
         result.Coefficients = Params.AnalysisCoeffs[0];
 
-        var cache = DctCoefficientsCache.GetOrCreate(Params.Image);
+        var cache = DctCoefficientsCache.GetOrCreate(Params.Image, Params.CalculateAllDctCoeffs);
         cache.Enrich(Params.Channels, Params.AnalysisCoeffs);
         ExecuteSteganalysisAlgorithm(result, verboseLog);
 
@@ -112,30 +112,51 @@ public class KzhaAnalyser
     private void ExecuteSteganalysisAlgorithm(KzhaResult result, bool verboseLog)
     {
         var blocks = new ImageBlocks(new ImageBlocksParameters(Params.Image, Params.BlockSize));
-        var cache = DctCoefficientsCache.GetOrCreate(Params.Image);
+        var cache = DctCoefficientsCache.GetOrCreate(Params.Image, Params.CalculateAllDctCoeffs);
 
         int volume = blocks.BlocksNum * Params.Channels.Count;
         var sequences = new Dictionary<ScIndexPair, List<double>>();
-
-        foreach (var coefficients in Params.AnalysisCoeffs)
-            sequences.Add(coefficients, new List<double>(volume));  // C
+        
+        // Ранее: по каналу - по блоку - по коэффициентам
+        // Теперь: по коэффициентам - по каналу - по блоку
 
         // Сначала строим исходные C для всех выбранных пар
-        foreach (var channel in Params.Channels)
+        foreach (var coefficients in Params.AnalysisCoeffs)
         {
-            for (int i = 0; i < blocks.BlocksNum; i++)
+            var sequence = new List<double>(volume);
+            sequences.Add(coefficients, sequence);
+
+            foreach (var channel in Params.Channels)
             {
-                if (i % 1024 == 0)
-                    AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+                // Получаем из кэша сразу все значения пары для данного канала
+                var first = cache.GetValues((int)channel, coefficients.FirstIndex, coefficients.SecondIndex);
+                var second = cache.GetValues((int)channel, coefficients.SecondIndex, coefficients.FirstIndex);
 
-                var block = BlocksTraverseHelper.GetBlockIndexesBy2DLinearIndex(i, blocks, Params.TraverseType);
-                int blockIndex = block.Y * blocks.BlocksInRow + block.X;
-
-                foreach (var coefficients in Params.AnalysisCoeffs)
+                if (Params.TraverseType == TraverseType.Horizontal)
                 {
-                    var pair = cache.GetPairValues((int)channel, blockIndex, coefficients);
-                    double difference = Math.Abs(pair.First) - Math.Abs(pair.Second);
-                    sequences[coefficients].Add(Math.Abs(difference));
+                    // Блоки в кэше уже идут в порядке горизонтального обхода
+                    for (int i = 0; i < blocks.BlocksNum; i++)
+                    {
+                        if (i % 1024 == 0)
+                            AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+                        double difference = Math.Abs(first[i]) - Math.Abs(second[i]);
+                        sequence.Add(Math.Abs(difference));
+                    }
+                }
+                else
+                {
+                    // При вертикальном обходе переходим к следующему блоку столбца с шагом в ширину строки
+                    for (int x = 0; x < blocks.BlocksInRow; x++)
+                    {
+                        AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+                        for (int i = x; i < blocks.BlocksNum; i += blocks.BlocksInRow)
+                        {
+                            double difference = Math.Abs(first[i]) - Math.Abs(second[i]);
+                            sequence.Add(Math.Abs(difference));
+                        }
+                    }
                 }
             }
         }

@@ -158,7 +158,7 @@
 
 可用的隐写分析方法:
     - 综合隐写分析方法;
-    - 卡方检验攻击 (Chi-Square, CSA);
+    - Chi-Square Attack (CSA);
     - RS 分析 (Regular-Singular);
     - 样本对分析 (SPA);
     - 快速加性噪声方法 (FAN, HCF-COM);
@@ -173,10 +173,10 @@
 学术指导: V. G. Sidorenko</value>
   </data>
   <data name="Methods.ChiSqrMethod" xml:space="preserve">
-    <value>卡方检验方法 (Chi-Square 攻击)</value>
+    <value>Chi-Square Attack 方法</value>
   </data>
   <data name="Methods.ComplexMethod" xml:space="preserve">
-    <value>综合隐写分析方法</value>
+    <value>SR-CA（综合隐写分析方法）</value>
   </data>
   <data name="Methods.FanMethod" xml:space="preserve">
     <value>快速加性噪声方法 (HCF-COM)</value>
@@ -196,6 +196,15 @@
   <data name="SettingsTab.Logging" xml:space="preserve">
     <value>日志记录</value>
   </data>
+  <data name="SettingsTab.OpenLogsFolder" xml:space="preserve">
+    <value>打开日志文件夹</value>
+  </data>
+  <data name="SettingsTab.ConfigurationFiles" xml:space="preserve">
+    <value>配置文件</value>
+  </data>
+  <data name="SettingsTab.OpenConfigurationFolder" xml:space="preserve">
+    <value>打开配置文件夹</value>
+  </data>
   <data name="Tabs.Analyzer" xml:space="preserve">
     <value>隐写分析器</value>
   </data>
@@ -209,7 +218,7 @@
     <value>参数</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>综合隐写分析检测到的 LSB 嵌入</value>
+    <value>SR-CA（综合隐写分析）检测到的 LSB 嵌入</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>无法确定</value>
@@ -218,7 +227,7 @@
     <value>未进行分析</value>
   </data>
   <data name="AnalyzerTab.Results.CsaMethodTitle" xml:space="preserve">
-    <value>基于卡方方法的嵌入率评估</value>
+    <value>基于 Chi-Square Attack 方法的嵌入率评估</value>
   </data>
   <data name="AnalyzerTab.Results.RsMethodTitle" xml:space="preserve">
     <value>基于RS方法的嵌入率评估</value>
@@ -359,7 +368,7 @@
     <value>CSA+RS 联合结论结果</value>
   </data>
   <data name="Params.Csa.Title" xml:space="preserve">
-    <value>卡方检验 (CSA) 参数</value>
+    <value>Chi-Square Attack (CSA) 参数</value>
   </data>
   <data name="Params.Rs.Title" xml:space="preserve">
     <value>RS 分析参数</value>
@@ -507,6 +516,30 @@
   </data>
   <data name="SettingsTab.Language" xml:space="preserve">
     <value>语言</value>
+  </data>
+  <data name="SettingsTab.Theme" xml:space="preserve">
+    <value>主题</value>
+  </data>
+  <data name="SettingsTab.Theme.System" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="SettingsTab.Theme.Dark" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="SettingsTab.Theme.Light" xml:space="preserve">
+    <value>浅色</value>
+  </data>
+  <data name="Common.Image.Colors" xml:space="preserve">
+    <value>颜色</value>
+  </data>
+  <data name="Common.Image.Grayscale" xml:space="preserve">
+    <value>灰度</value>
+  </data>
+  <data name="Common.Image.AlphaChannel" xml:space="preserve">
+    <value>Alpha 通道</value>
+  </data>
+  <data name="Common.Image.Format" xml:space="preserve">
+    <value>格式</value>
   </data>
   <data name="Common.Image.Width" xml:space="preserve">
     <value>宽度</value>

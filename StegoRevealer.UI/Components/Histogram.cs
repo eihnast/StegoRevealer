@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using StegoRevealer.UI.Tools;
 
 namespace StegoRevealer.UI.Components;
 
@@ -56,14 +57,15 @@ public class Histogram : Control
 
     // ---------- КЭШИ кистей/перьев/шрифтов ----------
     private readonly Typeface _typeface = new Typeface("Segoe UI");
-    private readonly IBrush _bg = Brushes.White;
-    private readonly Pen _axisPen = new Pen(Brushes.Black, 1);
-    private readonly Pen _zeroPen = new Pen(Brushes.Gray, 1) { DashStyle = new DashStyle(new double[] { 3, 3 }, 0) };
-    private readonly IBrush _barFill = new SolidColorBrush(Color.FromArgb(180, 70, 130, 180));
-    private readonly Pen _barStroke = new Pen(Brushes.Black, 1);
-    private readonly IBrush _selFill = new SolidColorBrush(Color.FromArgb(60, 30, 144, 255));
-    private readonly Pen _selPen = new Pen(Brushes.DodgerBlue, 1);
-    private readonly Pen _guidePen = new Pen(Brushes.DimGray, 1) { DashStyle = new DashStyle(new double[] { 4, 4 }, 0) };
+    private IBrush _bg = null!;
+    private IBrush _text = null!;
+    private IBrush _barFill = null!;
+    private IBrush _selFill = null!;
+    private Pen _axisPen = null!;
+    private Pen _zeroPen = null!;
+    private Pen _barStroke = null!;
+    private Pen _selPen = null!;
+    private Pen _guidePen = null!;
 
     static Histogram()
     {
@@ -74,6 +76,26 @@ public class Histogram : Control
     public Histogram()
     {
         ClipToBounds = true;
+        SetColors();
+        ActualThemeVariantChanged += (_, _) => SetColors();
+    }
+
+    private void SetColors()
+    {
+        _bg = CommonTools.GetBrush("SrHistogramBackground");
+        _text = CommonTools.GetBrush("SrText");
+        _barFill = CommonTools.GetBrush("SrHistogramBar");
+        var guide = CommonTools.GetBrush("SrHistogramGuide");
+        var selection = CommonTools.GetBrush("SrHistogramSelection");
+
+        _axisPen = new Pen(_text, 1);
+        _barStroke = new Pen(_barFill, 1);
+        _zeroPen = new Pen(guide, 1) { DashStyle = new DashStyle(new double[] { 3, 3 }, 0) };
+        _guidePen = new Pen(guide, 1) { DashStyle = new DashStyle(new double[] { 4, 4 }, 0) };
+        _selPen = new Pen(selection, 1);
+        _selFill = new SolidColorBrush(selection.Color, 0.25);
+
+        InvalidateVisual();
     }
 
     // Публичный метод для кнопки «Сброс»
@@ -230,30 +252,30 @@ public class Histogram : Control
         double indent = fontSize / 2.0;
 
         // X: левый индекс
-        var ftXLeft = new FormattedText(start.ToString(), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, Brushes.Black);
+        var ftXLeft = new FormattedText(start.ToString(), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, _text);
         context.DrawText(ftXLeft, new Point(plot.Left, plot.Bottom + 2));
 
         // X: правый индекс
         string ftXRightStr = end.ToString();
-        var ftXRight = new FormattedText(ftXRightStr, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, Brushes.Black);
+        var ftXRight = new FormattedText(ftXRightStr, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, _text);
         context.DrawText(ftXRight, new Point(plot.Right - ftXRightStr.Length * indent, plot.Bottom + 2));
 
         // Y: min
         string ftYMinStr = yMin.ToString("G4");
-        var ftYMin = new FormattedText(ftYMinStr, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, Brushes.Black);
+        var ftYMin = new FormattedText(ftYMinStr, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, _text);
         context.DrawText(ftYMin, new Point(plot.Left - 4 - ftYMinStr.Length * indent, plot.Bottom - fontSize));
 
         // Y: 0 (если попадает)
         if (yMin < 0 && 0 < yMax)
         {
             const string ftY0Str = "0";
-            var ftY0 = new FormattedText(ftY0Str, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, Brushes.Black);
+            var ftY0 = new FormattedText(ftY0Str, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, _text);
             context.DrawText(ftY0, new Point(plot.Left - 4 - 2 * indent, y0 - indent));
         }
 
         // Y: max
         string ftYMaxStr = yMax.ToString("G4");
-        var ftYMax = new FormattedText(ftYMaxStr, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, Brushes.Black);
+        var ftYMax = new FormattedText(ftYMaxStr, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, _text);
         context.DrawText(ftYMax, new Point(plot.Left - 4 - ftYMaxStr.Length * indent, plot.Top - indent));
 
         // --- «Прицельные» направляющие и подписи у осей при наведении ---
@@ -277,7 +299,7 @@ public class Histogram : Control
 
             // Рисуем прямо под осью X около xV (немного смещение, чтобы не пересекаться с осью)
             var idxStr = idxNearest.ToString();
-            var ftIdx = new FormattedText(idxStr, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, Brushes.Black);
+            var ftIdx = new FormattedText(idxStr, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, _text);
 
             context.DrawText(ftIdx, new Point(
                 Math.Clamp(xV - idxStr.Length * indent * 0.5, plot.Left, plot.Right - 30),
@@ -286,7 +308,7 @@ public class Histogram : Control
             // 2) Подпись значения на оси Y
             double val = yMin + (plot.Bottom - yH) / Math.Max(1.0, plot.Height) * (yMax - yMin);
             string valStr = val.ToString("G5");
-            var ftVal = new FormattedText(valStr, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, Brushes.Black);
+            var ftVal = new FormattedText(valStr, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, _typeface, fontSize, _text);
             // Рисуем слева от оси Y на уровне yH
             context.DrawText(ftVal, new Point(plot.Left - 4 - valStr.Length * indent, yH - indent));
         }

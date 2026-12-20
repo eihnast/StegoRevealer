@@ -158,7 +158,7 @@
 
 Méthodes de stéganalyse disponibles :
     - Méthode de stéganalyse complète ;
-    - Attaque du Khi-deux (CSA) ;
+    - Chi-Square Attack (CSA) ;
     - Analyse RS (Regular-Singular) ;
     - Analyse par paires d’échantillons (SPA) ;
     - Méthode du bruit additif rapide (FAN, HCF-COM) ;
@@ -173,10 +173,10 @@ Développeur : Iaroslav Grachev
 Directeur scientifique : V. G. Sidorenko</value>
   </data>
   <data name="Methods.ChiSqrMethod" xml:space="preserve">
-    <value>Méthode du Khi-deux (attaque Chi-Square)</value>
+    <value>Méthode Chi-Square Attack</value>
   </data>
   <data name="Methods.ComplexMethod" xml:space="preserve">
-    <value>Méthode de stéganalyse complète</value>
+    <value>SR-CA (méthode de stéganalyse complète)</value>
   </data>
   <data name="Methods.FanMethod" xml:space="preserve">
     <value>Méthode du bruit additif rapide (HCF-COM)</value>
@@ -196,6 +196,15 @@ Directeur scientifique : V. G. Sidorenko</value>
   <data name="SettingsTab.Logging" xml:space="preserve">
     <value>Journalisation</value>
   </data>
+  <data name="SettingsTab.OpenLogsFolder" xml:space="preserve">
+    <value>Ouvrir le dossier des journaux</value>
+  </data>
+  <data name="SettingsTab.ConfigurationFiles" xml:space="preserve">
+    <value>Fichiers de configuration</value>
+  </data>
+  <data name="SettingsTab.OpenConfigurationFolder" xml:space="preserve">
+    <value>Ouvrir le dossier de configuration</value>
+  </data>
   <data name="Tabs.Analyzer" xml:space="preserve">
     <value>Stéganalyseur</value>
   </data>
@@ -209,7 +218,7 @@ Directeur scientifique : V. G. Sidorenko</value>
     <value>Paramètres</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>Insertion dans les LSB selon la stéganalyse complète</value>
+    <value>Insertion dans les LSB selon SR-CA (stéganalyse complète)</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>Impossible à déterminer</value>
@@ -218,7 +227,7 @@ Directeur scientifique : V. G. Sidorenko</value>
     <value>Aucune analyse effectuée</value>
   </data>
   <data name="AnalyzerTab.Results.CsaMethodTitle" xml:space="preserve">
-    <value>Évaluation du taux d’insertion par la méthode du Khi-deux</value>
+    <value>Évaluation du taux d’insertion par la méthode Chi-Square Attack</value>
   </data>
   <data name="AnalyzerTab.Results.RsMethodTitle" xml:space="preserve">
     <value>Évaluation du taux d’insertion par la méthode RS</value>
@@ -359,7 +368,7 @@ Directeur scientifique : V. G. Sidorenko</value>
     <value>Résultat de la méthode de conclusion conjointe (CSA + RS)</value>
   </data>
   <data name="Params.Csa.Title" xml:space="preserve">
-    <value>Paramètres de l’analyse Khi-deux (CSA)</value>
+    <value>Paramètres de la méthode Chi-Square Attack (CSA)</value>
   </data>
   <data name="Params.Rs.Title" xml:space="preserve">
     <value>Paramètres de l’analyse RS</value>
@@ -507,6 +516,30 @@ Directeur scientifique : V. G. Sidorenko</value>
   </data>
   <data name="SettingsTab.Language" xml:space="preserve">
     <value>Langue</value>
+  </data>
+  <data name="SettingsTab.Theme" xml:space="preserve">
+    <value>Thème</value>
+  </data>
+  <data name="SettingsTab.Theme.System" xml:space="preserve">
+    <value>Système</value>
+  </data>
+  <data name="SettingsTab.Theme.Dark" xml:space="preserve">
+    <value>Sombre</value>
+  </data>
+  <data name="SettingsTab.Theme.Light" xml:space="preserve">
+    <value>Clair</value>
+  </data>
+  <data name="Common.Image.Colors" xml:space="preserve">
+    <value>Couleurs</value>
+  </data>
+  <data name="Common.Image.Grayscale" xml:space="preserve">
+    <value>Niveaux de gris</value>
+  </data>
+  <data name="Common.Image.AlphaChannel" xml:space="preserve">
+    <value>Canal alpha</value>
+  </data>
+  <data name="Common.Image.Format" xml:space="preserve">
+    <value>Format</value>
   </data>
   <data name="Common.Image.Width" xml:space="preserve">
     <value>Largeur</value>

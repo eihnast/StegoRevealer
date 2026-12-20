@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:StegoRevealer.UI.ViewModels.AdditionalInfoWindowViewModels"
 			 xmlns:cmp="clr-namespace:StegoRevealer.UI.Components"
-             mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="900" MinWidth="1280" MinHeight="700"
+             mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="900" MinWidth="1250" MinHeight="700"
              x:Class="StegoRevealer.UI.Views.AdditionalInfoWindowViews.KzhaHistoInfoView"
 			 x:DataType="vm:KzhaHistoInfoViewModel">
 
@@ -14,28 +14,28 @@
 
 	<Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
 		<Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-			  ColumnDefinitions="*" RowDefinitions="50,60,*"
+			  ColumnDefinitions="*" RowDefinitions="32,42,*"
 			  Margin="20 10 20 10">
 			
 			<Label Name="TitleLabel" Content="{Binding L[Histo.Title]}"
-				   Foreground="#FFE0E0E0" FontWeight="Bold" FontSize="27"
+				   Foreground="{DynamicResource SrSecondaryText}" FontWeight="Bold" FontSize="18"
 				   Grid.Column="0" Grid.Row="0"
 				   VerticalAlignment="Center" VerticalContentAlignment="Center"
 				   HorizontalAlignment="Center" HorizontalContentAlignment="Center"
 				   Padding="0"/>
 
 			<Grid Name="ChooseCoeffsBlock" Grid.Column="0" Grid.Row="1"
-				  ColumnDefinitions="2*,2*,*,4*" RowDefinitions="*"
+				  ColumnDefinitions="Auto,Auto,Auto,*" RowDefinitions="*"
 				  IsEnabled="{Binding Path=!IsLoadingProcess}"
 				  HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
 				
 				<!-- Выбор способа обхода -->
 				<StackPanel Name="ChooseTraverseType" Orientation="Horizontal"
 							Grid.Column="0" Grid.Row="0"
-							Margin="0 0 0 0" Height="40"
+							Margin="0 0 25 0" Height="30"
 							HorizontalAlignment="Center">
 					<ToggleButton Name="HorizontalTraverseChoice"
-								  Classes="SelectorToggleButtonMini"
+								  Classes="SelectorToggleButton"
 								  IsChecked="{Binding Path=!IsVerticalTraverseSelected}" IsCheckedChanged="HorizontalTraverseChoice_IsCheckedChanged">
 						<ToggleButton.Content>
 							<TextBlock Text="{Binding L[Params.TraverseType.Horizontal]}"/>
@@ -47,7 +47,7 @@
 						</ToolTip.Tip>
 					</ToggleButton>
 					<ToggleButton Name="VerticalTraverseChoice"
-								  Classes="SelectorToggleButtonMini"
+								  Classes="SelectorToggleButton"
 								  IsChecked="{Binding Path=IsVerticalTraverseSelected}" IsCheckedChanged="VerticalTraverseChoice_IsCheckedChanged">
 						<ToggleButton.Content>
 							<TextBlock Text="{Binding L[Params.TraverseType.Vertical]}"/>
@@ -62,31 +62,31 @@
 				<!-- / Выбор способа обхода -->
 				
 				<Label Name="ChooseCoeffsBlockDesc"
-				       Foreground="#FFE0E0E0" FontSize="20"
+				       Foreground="{DynamicResource SrSecondaryText}" FontSize="14"
 					   HorizontalAlignment="Right" VerticalAlignment="Center"
 					   Margin="0 0 5 0" Grid.Column="1"
 					   Content="{Binding L[Histo.ChooseCoeffs]}"/>
 				<ComboBox Name="ChooseCoeffsBlockValue" Grid.Column="2"
-				          Foreground="#FFE0E0E0" FontSize="20" MinHeight="40"
+				          Foreground="{DynamicResource SrSecondaryText}" FontSize="14" Height="30" VerticalContentAlignment="Center"
 						  HorizontalContentAlignment="Center" VerticalAlignment="Center"
 						  HorizontalAlignment="Stretch"
 						  Margin="5 0 5 0"
-						  MinWidth="150" SelectedIndex="{Binding Path=SelectedIndexPairIndex}"
+						  MinWidth="128" SelectedIndex="{Binding Path=SelectedIndexPairIndex}"
 						  ItemsSource="{Binding Path=ShowingPairs}"/>
 				<CheckBox Name="ShowAllPairs" Content="{Binding L[Histo.ShowAllPairs]}"
-						  Foreground="#FFE0E0E0" FontSize="20"
+						  Foreground="{DynamicResource SrSecondaryText}" FontSize="14"
 						  Classes="ShowAllPairsCheckbox" Grid.Column="3"
 						  HorizontalAlignment="Left" Margin="10 0 0 0"
 						  IsChecked="{Binding Path=!UseOnlyDefaultPairs}"/>
 			</Grid>
 
-			<cmp:Histogram Name="Histo" Grid.Row="2" Grid.Column="0" Margin="10"
+			<cmp:Histogram Name="Histo" Grid.Row="2" Grid.Column="0" Margin="0 6 0 0"
 						   Values="{Binding CSequence}" BinCount="0" PlotPadding="48,16,24,40"/>
 
 			<!-- Оверлей с опциями управления гистограммой -->
-			<Border Name="HistoControlOverlay" Grid.Row="2" Grid.Column="0"
-					HorizontalAlignment="Right" VerticalAlignment="Top"
-					Margin="20 -25 10 20" ZIndex="1000">
+			<Border Name="HistoControlOverlay" Grid.Row="1" Grid.Column="0"
+					HorizontalAlignment="Right" VerticalAlignment="Center"
+					Margin="0" ZIndex="1000">
 				<Grid RowDefinitions="*" ColumnDefinitions="*,*">
 					<Button Name="BackPreviousZoomBtn" Margin="5 0 0 0"
 						    Grid.Column="0" Classes="ConrolBtn"
@@ -109,8 +109,8 @@
 				HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
 			<Grid>
 				<ProgressBar IsIndeterminate="True" Width="600" Height="50"
-							 Background="{StaticResource ResourceKey=SrDarkLight}" Foreground="{StaticResource ResourceKey=SrDark}"
-							 BorderBrush="#000000" BorderThickness="1"
+							 Background="{DynamicResource SrButton}" Foreground="{DynamicResource SrBackground}"
+							 BorderBrush="{DynamicResource SrBorder}" BorderThickness="1"
 							 HorizontalAlignment="Center" VerticalAlignment="Center"/>
 			</Grid>
 		</Border>

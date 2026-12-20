@@ -12,7 +12,7 @@ public class InfoPageViewModel : MainWindowViewModelBaseChild
         
         Доступные методы стегоанализа:
             - методика комплексного стегоанализа;
-            - метод оценки по критерию Хи-Квадрат (Chi-Square Attack, CSA);
+            - метод Chi-Square Attack (CSA);
             - метод Regular-Singular (RS);
             - метод Sample Pair Analysis (SPA);
             - метод Fast Additive Noise (FAN, HCF-COM);

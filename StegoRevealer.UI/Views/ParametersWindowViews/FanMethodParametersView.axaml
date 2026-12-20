@@ -18,7 +18,7 @@
 			  Margin="20 10 20 10">
 
 			<Label Name="TitleLabel" Content="{Binding L[Params.Fan.Title]}"
-				   Foreground="#FFE0E0E0" FontWeight="Bold" FontSize="16"
+				   Foreground="{DynamicResource SrSecondaryText}" FontWeight="Bold" FontSize="16"
 				   Grid.Column="0" Grid.Row="0" Grid.ColumnSpan="2"
                    Background="{x:Null}" BorderBrush="{x:Null}"
                    VerticalAlignment="Center" VerticalContentAlignment="Center"
@@ -30,7 +30,7 @@
 				<DockPanel LastChildFill="True"
 						   Margin="0 15 0 0" HorizontalAlignment="Left">
 					<Label Content="{Binding L[Params.Fan.LikelihoodRatioThreshold], StringFormat='{}{0}:'}"
-						   FontSize="12" Foreground="#FFE0E0E0"
+						   FontSize="12" Foreground="{DynamicResource SrSecondaryText}"
 						   Padding="0" HorizontalContentAlignment="Left"
                            Background="{x:Null}" BorderBrush="{x:Null}"
 						   VerticalAlignment="Center"/>

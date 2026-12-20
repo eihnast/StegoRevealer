@@ -79,46 +79,9 @@ public class RsAnalyser
         var image = Params.Image.GetScImage();
 
         // Параллельно анализируем блоки
-        var parts = AnalysisParallel.ExecuteInParts(Params.ImgBlocks.BlocksNum, (start, end) =>
-        {
-            var counters = Enumerable.Range(0, channels.Length * 2).Select(_ => new RsGroupsCalcResult()).ToArray();  // Метрики групп текущего блока
-            var pixels = channels.Select(_ => new int[groupLength]).ToArray();  // Для каждого канала массив цветовых байт пикселя
-
-            var flipped = new int[groupLength];  // После флиппинга группы по выбранной маске
-            var flippedInvMask = new int[groupLength];  // После флиппинга группы по инверсной маске
-
-            // Идём по блокам части
-            for (int index = start; index < end; index++)
-            {
-                if (index % 1024 == 0)
-                    AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
-
-                // Получили блок
-                var block = Params.ImgBlocks[index / Params.ImgBlocks.BlocksInRow, index % Params.ImgBlocks.BlocksInRow];
-                int offset = 0;
-
-                for (int y = block.Lt.Y; y <= block.Rd.Y; y++)
-                {
-                    var row = image.GetPixelRow(y);  // В строке блока
-                    for (int x = block.Lt.X; x <= block.Rd.X; x++, offset++)
-                    {
-                        var p = row[x];
-                        for (int ch = 0; ch < channels.Length; ch++)
-                            pixels[ch][offset] = p[channels[ch]];
-                    }
-                }
-
-                for (int ch = 0; ch < channels.Length; ch++)
-                {
-                    Accumulate(pixels[ch], flipped, flippedInvMask, mask, counters[ch * 2]);  // Собираем метрики для обычного
-
-                    PixelsTools.InvertLsb(pixels[ch].AsSpan());
-                    Accumulate(pixels[ch], flipped, flippedInvMask, mask, counters[ch * 2 + 1]);  // Метрики для версии с инвертированными НЗБ
-                }
-            }
-
-            return counters;
-        }, minPartSize: 256);
+        var parts = IsStandardGroup(mask)
+            ? CalculateStandardGroups(image)
+            : CalculateGroups(channels, groupLength, image, mask);
 
         var totals = Enumerable.Range(0, channels.Length * 2).Select(_ => new RsGroupsCalcResult()).ToArray();
 
@@ -161,6 +124,117 @@ public class RsAnalyser
             : double.NaN;
     }
 
+    // Для стандартных параметров можно вычислять изменение регулярности сразу по четырём пикселям
+    private bool IsStandardGroup(int[] mask)
+    {
+        return Params.BlockWidth == 4 && Params.BlockHeight == 1 && Params.TraverseType == TraverseType.Horizontal &&
+            Params.Channels is [ImgChannel.Red, ImgChannel.Green, ImgChannel.Blue] && mask is [1, 0, 0, 1] &&
+            Params.RegularityFunction == RsHelper.DefaultRegularityFunction &&
+            Params.FlipDirect == RsHelper.DefaultFlipDirect && Params.FlipBack == RsHelper.DefaultFlipBack &&
+            Params.FlipNone == RsHelper.DefaultFlipNone;
+    }
+
+    private static RsGroupsCalcResult[][] CalculateStandardGroups(ScImage image)
+    {
+        return AnalysisParallel.ExecuteInParts(image.Height, (start, end) =>
+        {
+            // Для каждого канала по два счётчика - для исходных пикселей и для пикселей с инвертированными НЗБ
+            var counters = Enumerable.Range(0, 3 * 2).Select(_ => new RsGroupsCalcResult()).ToArray();
+
+            for (int y = start; y < end; y++)
+            {
+                AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+                var row = image.GetPixelRow(y);
+                for (int x = 0; x <= row.Length - 4; x += 4)  // Только полные группы в пределах строки
+                {
+                    var first = row[x];
+                    var second = row[x + 1];
+                    var third = row[x + 2];
+                    var fourth = row[x + 3];
+
+                    AccumulateStandardGroup(first.Red, second.Red, third.Red, fourth.Red, counters[0], counters[1]);
+                    AccumulateStandardGroup(first.Green, second.Green, third.Green, fourth.Green, counters[2], counters[3]);
+                    AccumulateStandardGroup(first.Blue, second.Blue, third.Blue, fourth.Blue, counters[4], counters[5]);
+                }
+            }
+
+            return counters;
+        });
+    }
+
+    private static void AccumulateStandardGroup(int a, int b, int c, int d, RsGroupsCalcResult original, RsGroupsCalcResult inverted)
+    {
+        Accumulate(a, b, c, d, original);
+        Accumulate(a ^ 1, b ^ 1, c ^ 1, d ^ 1, inverted);  // Инвертируем НЗБ всех пикселей группы
+    }
+
+    // Для группы (a, b, c, d) и маски (1, 0, 0, 1) слагаемое |b - c| не изменяется
+    // при обоих вариантах флиппинга, поэтому при сравнении регулярностей его можно не учитывать
+    // G=(a,b,c,d); M=(1,0,0,1); f(G)=|a-b|+|b-c|+|c-d|;
+    // f(F_M(G))=|F(a)-b|+|b-c|+|c-F(d)|
+    // S_0=|a-b|+|c-d|; S_+=|F_+(a)-b|+|c-F_+(d)|; S_-=|F_-(a)-b|+|c-F_-(d)|
+    private static void Accumulate(int a, int b, int c, int d, RsGroupsCalcResult count)
+    {
+        int flippedA = a ^ 1;
+        int flippedD = d ^ 1;
+
+        // При обратном флиппинге значение меняется на единицу в противоположную сторону.
+        // Не ограничиваем диапазоном байта, т.к. возможны значения -1 и 256
+        int flippedInvMaskA = 2 * a - flippedA;
+        int flippedInvMaskD = 2 * d - flippedD;
+
+        int regularityBefore = Math.Abs(a - b) + Math.Abs(c - d);
+        int regularityAfter = Math.Abs(flippedA - b) + Math.Abs(c - flippedD);
+        int regularityAfterInvMask = Math.Abs(flippedInvMaskA - b) + Math.Abs(c - flippedInvMaskD);
+
+        CountGroup(count, regularityBefore, regularityAfter, regularityAfterInvMask);
+    }
+
+    private RsGroupsCalcResult[][] CalculateGroups(int[] channels, int groupLength, ScImage image, int[] mask)
+    {
+        return AnalysisParallel.ExecuteInParts(Params.ImgBlocks.BlocksNum, (start, end) =>
+        {
+            var counters = Enumerable.Range(0, channels.Length * 2).Select(_ => new RsGroupsCalcResult()).ToArray();  // Метрики групп текущего блока
+            var pixels = channels.Select(_ => new int[groupLength]).ToArray();  // Для каждого канала массив цветовых байт пикселя
+
+            var flipped = new int[groupLength];  // После флиппинга группы по выбранной маске
+            var flippedInvMask = new int[groupLength];  // После флиппинга группы по инверсной маске
+
+            // Идём по блокам части
+            for (int index = start; index < end; index++)
+            {
+                if (index % 1024 == 0)
+                    AnalysisSession.CancellationToken.ThrowIfCancellationRequested();
+
+                // Получили блок
+                var block = Params.ImgBlocks[index / Params.ImgBlocks.BlocksInRow, index % Params.ImgBlocks.BlocksInRow];
+                int offset = 0;
+
+                for (int y = block.Lt.Y; y <= block.Rd.Y; y++)
+                {
+                    var row = image.GetPixelRow(y);  // В строке блока
+                    for (int x = block.Lt.X; x <= block.Rd.X; x++, offset++)
+                    {
+                        var p = row[x];
+                        for (int ch = 0; ch < channels.Length; ch++)
+                            pixels[ch][offset] = p[channels[ch]];
+                    }
+                }
+
+                for (int ch = 0; ch < channels.Length; ch++)
+                {
+                    Accumulate(pixels[ch], flipped, flippedInvMask, mask, counters[ch * 2]);  // Собираем метрики для обычного
+
+                    PixelsTools.InvertLsb(pixels[ch].AsSpan());
+                    Accumulate(pixels[ch], flipped, flippedInvMask, mask, counters[ch * 2 + 1]);  // Метрики для версии с инвертированными НЗБ
+                }
+            }
+
+            return counters;
+        }, minPartSize: 256);
+    }
+
     private void Accumulate(int[] pixels, int[] flipped, int[] flippedInvMask, int[] mask, RsGroupsCalcResult count)
     {
         int regularityBefore = Params.RegularityFunction(pixels);  // Значение регулярности до флиппинга
@@ -178,17 +252,17 @@ public class RsAnalyser
         int regularityAfter = Params.RegularityFunction(flipped);  // Значение регулярности после флиппинга (прямого)
         int regularityAfterInvMask = Params.RegularityFunction(flippedInvMask);  // Значение регулярности после флиппинга (с инверсной маской)
 
+        CountGroup(count, regularityBefore, regularityAfter, regularityAfterInvMask);
+    }
+
+    private static void CountGroup(RsGroupsCalcResult count, int regularityBefore,
+        int regularityAfter, int regularityAfterInvMask)
+    {
         // Регулярность после флиппинга больше - группа обычная. Меньше - необычная. Равно - непригодная.
-
-        if (regularityAfter > regularityBefore)
-            count.Regulars++;
-        else if (regularityAfter < regularityBefore)
-            count.Singulars++;
-
-        if (regularityAfterInvMask > regularityBefore)
-            count.RegularsWithInvertedMask++;
-        else if (regularityAfterInvMask < regularityBefore)
-            count.SingularsWithInvertedMask++;
+        count.Regulars += regularityAfter > regularityBefore ? 1 : 0;
+        count.Singulars += regularityAfter < regularityBefore ? 1 : 0;
+        count.RegularsWithInvertedMask += regularityAfterInvMask > regularityBefore ? 1 : 0;
+        count.SingularsWithInvertedMask += regularityAfterInvMask < regularityBefore ? 1 : 0;
 
         count.GroupsNumber++;
     }

@@ -27,6 +27,11 @@ public class Configurator : IDisposable
     public static AppConfig Settings { get => Instance.AppConfig; }
     public static void SaveConfig() => Instance.SaveConfigToFile();
 
+    // При ошибке инициализации конфигурации обращение к Settings из логгера повторно вызовет конструктор
+    internal static bool IsLoggingEnabled => Monitor.IsEntered(_lock) 
+        ? new AppConfig().IsLoggingEnabled 
+        : Settings.IsLoggingEnabled;
+
 
     private bool _isDisposed = false;
     public void Dispose()

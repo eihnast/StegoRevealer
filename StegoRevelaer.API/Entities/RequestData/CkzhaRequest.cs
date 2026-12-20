@@ -21,6 +21,7 @@ public class CkzhaRequest : BaseAnalysisRequest
         (2, 4),
         (3, 4)
     ];
+    public bool CalculateAllDctCoeffs { get; set; } = false;
     public bool TryToExtract { get; set; } = true;
     public bool LoggingCSequences { get; set; } = false;
 
@@ -32,6 +33,7 @@ public class CkzhaRequest : BaseAnalysisRequest
             TraverseType = TraverseType,
             Threshold = Threshold,
             CutCoefficient = CutCoefficient,
+            CalculateAllDctCoeffs = CalculateAllDctCoeffs,
             TryToExtract = TryToExtract,
             LoggingCSequences = LoggingCSequences
         };

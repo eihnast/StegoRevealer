@@ -38,11 +38,14 @@ public class JointDecisionInfoViewModel : AdditionalInfoWindowViewModelBaseChild
     }
 
 
+    // Границы сектора O.1
+    public const double O1CsaMax = 1.5846;
+    public const double O1RsMax = 4.8871;
+
     private static readonly List<(int ZoneId, (double X, double Y)[] Vertices)> Zones = new()
     {
-        (1, new (double, double)[] { (0,0), (0.1,0), (0.1,4), (0,4) }),
-        (2, new (double, double)[] { (0,0), (0.1,0), (10,30), (0,30) }),
-        (3, new (double, double)[] { (0.1,0), (30,0), (30,30) }),
+        (2, new (double, double)[] { (0,0), (O1CsaMax,0), (10,30), (0,30) }),
+        (3, new (double, double)[] { (O1CsaMax,0), (30,0), (30,30) }),
         (4, new (double, double)[] { (0,30), (30,30), (30,80), (0,80) }),
         (5, new (double, double)[] { (0,80), (30,80), (30,100), (0,100) }),
         (6, new (double, double)[] { (95,0), (100,0), (100,30), (95,30) }),
@@ -51,6 +54,9 @@ public class JointDecisionInfoViewModel : AdditionalInfoWindowViewModelBaseChild
 
     public static int GetZoneForPoint(double x, double y)
     {
+        if (x >= 0 && x <= O1CsaMax && y >= 0 && y <= O1RsMax)
+            return 1;
+
         foreach (var (zoneId, vertices) in Zones)
         {
             if (PointInPolygon(x, y, vertices))

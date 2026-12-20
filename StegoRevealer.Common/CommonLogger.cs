@@ -21,11 +21,8 @@ public class CommonLogger : IDisposable, ILoggerService
         }
     }
 
-    private Logger? Logger;
-    private CommonLogger()
-    {
-        CheckAndSetLogger();
-    }
+    private readonly Lazy<Logger> _logger = new(() => new Logger());
+    private CommonLogger() { }
 
 
     private bool _isDisposed = false;
@@ -39,10 +36,8 @@ public class CommonLogger : IDisposable, ILoggerService
         if (_isDisposed)
             return;
 
-        if (disposing)
-        {
-            Logger?.Dispose();
-        }
+        if (disposing && _logger.IsValueCreated)
+            _logger.Value.Dispose();
 
         _isDisposed = true;
     }
@@ -50,18 +45,11 @@ public class CommonLogger : IDisposable, ILoggerService
 
     public void Log(Constants.LogMessageType messageType, string message)
     {
-        CheckAndSetLogger();
-        if (Configurator.Settings.IsLoggingEnabled)
-            Instance.Logger?.Log(message, messageType);
+        if (!_isDisposed && Configurator.IsLoggingEnabled)
+            _logger.Value.Log(message, messageType);
     }
 
     public static void LogInfo(string message) => Instance.Log(Constants.LogMessageType.Info, message);
     public static void LogWarning(string message) => Instance.Log(Constants.LogMessageType.Warning, message);
     public static void LogError(string message) => Instance.Log(Constants.LogMessageType.Error, message);
-
-    private void CheckAndSetLogger()
-    {
-        if (Logger is null && Configurator.Settings.IsLoggingEnabled)
-            Logger = new Logger();
-    }
 }

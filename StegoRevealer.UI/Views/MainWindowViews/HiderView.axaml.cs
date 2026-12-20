@@ -1,6 +1,5 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Data;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using StegoRevealer.Common;
@@ -31,11 +30,8 @@ public partial class HiderView : UserControl
     private void HiderView_Loaded(object? sender, RoutedEventArgs e)
     {
         _vm = CommonTools.GetViewModel<HiderViewModel>(this.DataContext);
-        _vm.WindowResizeAction();  // Для изначальной установки MaxWidth и MaxHeight для изображения
 
         MessageNullElapsedTime = "0 " + _vm.L["Common.Ms"];
-
-        SetImagePathText();
 
         if (_vm.LinearModeSelected)
             SetupFieldsForLinearMode();
@@ -48,10 +44,8 @@ public partial class HiderView : UserControl
     {
         _vm.ResetResults();
         ResetResultsExpander();  // При попытке загрузке изображения в любом случае сбрасываем форму результатов
-        ResetImagePathText();
 
         await _vm.TryLoadImage();
-        SetImagePathText();
     }
 
     private async void LoadDataButton_Click(object? sender, RoutedEventArgs e)
@@ -92,7 +86,7 @@ public partial class HiderView : UserControl
             await _vm.StartHiding();
 
             UpdateResults();
-            _vm.IsParamsOpened = false;
+            _vm.IsParamsOpened = !_vm.HasResults;
         }
         catch (Exception ex)
         {
@@ -138,11 +132,6 @@ public partial class HiderView : UserControl
         RightPanelSeparator.ClearValue(RelativePanel.AboveProperty);
         RightPanelSeparator.SetValue(RelativePanel.BelowProperty, ParamsExpander);
         ResultsExpander.SetValue(RelativePanel.AlignTopWithProperty, RightPanelSeparator);
-    }
-    private void ParamsExpander_Collapsed(object sender, RoutedEventArgs e)
-    {
-        if (!_vm.HasResults)
-            _vm.IsParamsOpened = true;
     }
     private void ResultsExpander_Collapsed(object sender, RoutedEventArgs e) => ParamsExpander.IsExpanded = true;
 
@@ -196,35 +185,6 @@ public partial class HiderView : UserControl
 
         _vm.LsbStartIndexSelected = false;
         LsbParamsGrid_StartIndexCheckBox.IsEnabled = false;
-    }
-
-    private void SetImagePathText()
-    {
-        if (string.IsNullOrEmpty(_vm.ImagePath))
-            ResetImagePathText();
-        else
-            BindImagePathText();
-    }
-    private void RemoveImagePathBinding() => BindingOperations.GetBindingExpressionBase(ImagePathLabel, TextBox.TextProperty)?.Dispose();
-    private void ResetImagePathText()
-    {
-        RemoveImagePathBinding();
-        ImagePathLabel.Bind(TextBox.TextProperty, new Binding
-        {
-            Source = _vm,
-            Path = "L[Common.ImageNotSelected]",
-            Mode = BindingMode.TwoWay
-        });
-    }
-    private void BindImagePathText()
-    {
-        RemoveImagePathBinding();
-        ImagePathLabel.Bind(TextBox.TextProperty, new Binding
-        {
-            Source = _vm,
-            Path = "ImagePath",
-            Mode = BindingMode.TwoWay
-        });
     }
 
     private async void SaveCoveredImage_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => await _vm.TrySaveCoveredImage();

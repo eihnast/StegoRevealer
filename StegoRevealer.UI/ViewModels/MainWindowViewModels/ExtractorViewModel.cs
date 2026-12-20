@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Reactive;
 using ReactiveUI;
-using Avalonia.Media.Imaging;
 using StegoRevealer.StegoCore.ImageHandlerLib;
 using StegoRevealer.UI.Lib.Entities;
 using StegoRevealer.UI.Tools;
@@ -20,7 +19,7 @@ using StegoRevealer.StegoCore.CommonLib.Exceptions;
 
 namespace StegoRevealer.UI.ViewModels.MainWindowViewModels;
 
-public class ExtractorViewModel : MainWindowViewModelBaseChild
+public class ExtractorViewModel : ImageTabViewModelBase
 {
     // Параметры извлечения
     private LsbParameters? _lsbParameters = null;
@@ -50,26 +49,6 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
         set => this.RaiseAndSetIfChanged(ref _hasLoadedImage, value);
     }
     private bool _hasLoadedImage = false;
-
-    /// <summary>
-    /// Ширина текущего изображения
-    /// </summary>
-    public double CurrentImageWidth
-    {
-        get => _currentImageWidth;
-        private set => this.RaiseAndSetIfChanged(ref _currentImageWidth, value);
-    }
-    private double _currentImageWidth = 0.0;
-
-    /// <summary>
-    /// Высота текущего изображения
-    /// </summary>
-    public double CurrentImageHeight
-    {
-        get => _currentImageHeight;
-        private set => this.RaiseAndSetIfChanged(ref _currentImageHeight, value);
-    }
-    private double _currentImageHeight = 0.0;
 
     /// <summary>
     /// Выбран ли метод НЗБ
@@ -258,26 +237,6 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
     private bool _kzThresholdSelected = false;
 
     /// <summary>
-    /// Максимальная ширина изображения на форме
-    /// </summary>
-    public double ImagePreviewMaxWidth
-    {
-        get => _imagePreviewMaxWidth;
-        private set => this.RaiseAndSetIfChanged(ref _imagePreviewMaxWidth, value);
-    }
-    private double _imagePreviewMaxWidth;
-
-    /// <summary>
-    /// Максимальная высота изображения на форме
-    /// </summary>
-    public double ImagePreviewMaxHeight
-    {
-        get => _imagePreviewMaxHeight;
-        private set => this.RaiseAndSetIfChanged(ref _imagePreviewMaxHeight, value);
-    }
-    private double _imagePreviewMaxHeight;
-
-    /// <summary>
     /// Существуют ли результаты проведённого извлечения
     /// </summary>
     public bool HasResults
@@ -311,86 +270,13 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
     }
     private ExtractionResultsDto? _currentResults = null;
 
-    /// <summary>
-    /// Действия, которые будут выполняться при изменении размеров окна
-    /// </summary>
-    public Action WindowResizeAction { get; set; } = null!;
-
-    /// <summary>
-    /// Текущее выбранное изображение
-    /// </summary>
-    public ImageHandler? CurrentImage
-    {
-        get => _currentImage;
-        set
-        {
-            _currentImage = value;
-            if (_currentImage is not null)
-            {
-                CurrentImageWidth = _currentImage.Width;
-                CurrentImageHeight = _currentImage.Height;
-            }
-        }
-    }
-    private ImageHandler? _currentImage = null;
-
-    // Отображаемое на форме изображение
-
-    /// <summary>
-    /// Обработчик текущего отображаемого изображения (может не соответствовать изначально выбранному)
-    /// </summary>
-    public ImageHandler? DrawnImage
-    {
-        get => _drawedImage;
-        set
-        {
-            _drawedImage = value;
-            if (_drawedImage is not null)
-                DrawnImageSource = CommonTools.GetAvaloniaBitmapFromImageHandler(_drawedImage);
-            else
-                DrawnImageSource = null;
-        }
-    }
-    private ImageHandler? _drawedImage;
-
-    /// <summary>
-    /// Источник текущего отображаемого изображения
-    /// </summary>
-    public Bitmap? DrawnImageSource
-    {
-        get => _drawedImageSource;
-        private set
-        {
-            var previous = _drawedImageSource;
-            this.RaiseAndSetIfChanged(ref _drawedImageSource, value);
-
-            // Удаляем старое
-            if (!ReferenceEquals(previous, value))
-                previous?.Dispose();
-        }
-    }
-    private Bitmap? _drawedImageSource;  // Источник для отображения
-
-
     // Конструкторы и установка начальных значений
 
-    // Установка стандартных значений
-    private void CreateDefaults()
-    {
-        WindowResizeAction += SetImagePreviewSizes;
-        if (_mainWindowViewModel.MainWindow is not null)
-            _mainWindowViewModel.MainWindow.SizeChanged += (object? sender, SizeChangedEventArgs e) => WindowResizeAction();
-    }
-
-    public ExtractorViewModel(MainWindowViewModel rootViewModel, InstancesListAccessor viewModelsList) : base(rootViewModel, viewModelsList)
-    {
-        CreateDefaults();
-    }
+    public ExtractorViewModel(MainWindowViewModel rootViewModel, InstancesListAccessor viewModelsList) : base(rootViewModel, viewModelsList) { }
 
     [Experimental]
     public ExtractorViewModel() : base()
     {
-        CreateDefaults();
     }
 
 
@@ -658,17 +544,6 @@ public class ExtractorViewModel : MainWindowViewModelBaseChild
         var pathToDelete = CurrentImage?.ImgPath;
         if (!string.IsNullOrEmpty(pathToDelete))
             Common.Tools.TryDeleteTempFile(pathToDelete);
-    }
-
-    // Возвращает актуальные размеры окна
-    private Avalonia.Size GetWindowSize() => _mainWindowViewModel.MainWindow?.ClientSize ?? new Avalonia.Size(0.0, 0.0);
-
-    // Метод определения максимальных размеров для картинки
-    private void SetImagePreviewSizes()
-    {
-        var actualSize = GetWindowSize();
-        ImagePreviewMaxHeight = Math.Max(0, actualSize.Height - 60 - 80 - 40 - 30);
-        ImagePreviewMaxWidth = Math.Max(0, (actualSize.Width - 20 - 30) / 2);
     }
 
 

@@ -31,6 +31,12 @@ public class ScImage : IDisposable
     /// <summary>Высота</summary>
     public int Height { get; private set; }
 
+    /// <summary>Формат исходного файла</summary>
+    public SKEncodedImageFormat SourceFormat { get; private set; }
+
+    /// <summary>Есть ли альфа-канал в исходнике</summary>
+    public bool SourceHasAlpha { get; private set; }
+
     /// <summary>Глубина: три цветовых канала и alpha</summary>
     public int Depth { get; } = 4;
 
@@ -194,6 +200,8 @@ public class ScImage : IDisposable
         using var managedStream = new SKManagedStream(stream);
         using var codec = SKCodec.Create(managedStream) ?? throw new IncorrectValueException("Cannot decode image");
         var imageSourceInfo = codec.Info;
+        SourceFormat = codec.EncodedFormat;
+        SourceHasAlpha = imageSourceInfo.AlphaType is SKAlphaType.Premul or SKAlphaType.Unpremul;
 
         var skInfo = new SKImageInfo(imageSourceInfo.Width, imageSourceInfo.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
         // Premul (premultiply) - RGB-значения умножаются на значение alpha. Работаем с "прямыми" значениями RGB.
@@ -239,7 +247,11 @@ public class ScImage : IDisposable
         lock (_pixelsLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, nameof(ScImage));
-            return new ScImage((ScPixel[])_pixels.Clone(), Width, Height, _path);
+            return new ScImage((ScPixel[])_pixels.Clone(), Width, Height, _path)
+            {
+                SourceFormat = SourceFormat,
+                SourceHasAlpha = SourceHasAlpha
+            };
         }
     }
 

@@ -158,7 +158,7 @@
 
 Métodos de esteganálisis disponibles:
     - Método integral de esteganálisis;
-    - Ataque de ji-cuadrado (CSA);
+    - Chi-Square Attack (CSA);
     - Análisis RS (Regular-Singular);
     - Análisis de pares de muestras (SPA);
     - Método de ruido aditivo rápido (FAN, HCF-COM);
@@ -173,10 +173,10 @@ Desarrollador: Iaroslav Grachev
 Director científico: V. G. Sidorenko</value>
   </data>
   <data name="Methods.ChiSqrMethod" xml:space="preserve">
-    <value>Método ji-cuadrado (ataque Chi-Square)</value>
+    <value>Método Chi-Square Attack</value>
   </data>
   <data name="Methods.ComplexMethod" xml:space="preserve">
-    <value>Método de esteganálisis integral</value>
+    <value>SR-CA (método de esteganálisis integral)</value>
   </data>
   <data name="Methods.FanMethod" xml:space="preserve">
     <value>Método de ruido aditivo rápido (HCF-COM)</value>
@@ -196,6 +196,15 @@ Director científico: V. G. Sidorenko</value>
   <data name="SettingsTab.Logging" xml:space="preserve">
     <value>Registro</value>
   </data>
+  <data name="SettingsTab.OpenLogsFolder" xml:space="preserve">
+    <value>Abrir la carpeta de registros</value>
+  </data>
+  <data name="SettingsTab.ConfigurationFiles" xml:space="preserve">
+    <value>Archivos de configuración</value>
+  </data>
+  <data name="SettingsTab.OpenConfigurationFolder" xml:space="preserve">
+    <value>Abrir la carpeta de configuración</value>
+  </data>
   <data name="Tabs.Analyzer" xml:space="preserve">
     <value>Esteganálisis</value>
   </data>
@@ -209,7 +218,7 @@ Director científico: V. G. Sidorenko</value>
     <value>Parámetros</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>Inserción en LSB según el esteganálisis integral</value>
+    <value>Inserción en LSB según SR-CA (esteganálisis integral)</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>Imposible de determinar</value>
@@ -218,7 +227,7 @@ Director científico: V. G. Sidorenko</value>
     <value>No se realizó análisis</value>
   </data>
   <data name="AnalyzerTab.Results.CsaMethodTitle" xml:space="preserve">
-    <value>Evaluación de la tasa de inserción por el método ji-cuadrado</value>
+    <value>Evaluación de la tasa de inserción por el método Chi-Square Attack</value>
   </data>
   <data name="AnalyzerTab.Results.RsMethodTitle" xml:space="preserve">
     <value>Evaluación de la tasa de inserción por el método RS</value>
@@ -359,7 +368,7 @@ Director científico: V. G. Sidorenko</value>
     <value>Resultado del método de conclusión conjunta (CSA + RS)</value>
   </data>
   <data name="Params.Csa.Title" xml:space="preserve">
-    <value>Parámetros del análisis ji-cuadrado (CSA)</value>
+    <value>Parámetros del método Chi-Square Attack (CSA)</value>
   </data>
   <data name="Params.Rs.Title" xml:space="preserve">
     <value>Parámetros del análisis RS</value>
@@ -507,6 +516,30 @@ Director científico: V. G. Sidorenko</value>
   </data>
   <data name="SettingsTab.Language" xml:space="preserve">
     <value>Idioma</value>
+  </data>
+  <data name="SettingsTab.Theme" xml:space="preserve">
+    <value>Tema</value>
+  </data>
+  <data name="SettingsTab.Theme.System" xml:space="preserve">
+    <value>Sistema</value>
+  </data>
+  <data name="SettingsTab.Theme.Dark" xml:space="preserve">
+    <value>Oscuro</value>
+  </data>
+  <data name="SettingsTab.Theme.Light" xml:space="preserve">
+    <value>Claro</value>
+  </data>
+  <data name="Common.Image.Colors" xml:space="preserve">
+    <value>Colores</value>
+  </data>
+  <data name="Common.Image.Grayscale" xml:space="preserve">
+    <value>Escala de grises</value>
+  </data>
+  <data name="Common.Image.AlphaChannel" xml:space="preserve">
+    <value>Canal alfa</value>
+  </data>
+  <data name="Common.Image.Format" xml:space="preserve">
+    <value>Formato</value>
   </data>
   <data name="Common.Image.Width" xml:space="preserve">
     <value>Ancho</value>

@@ -22,10 +22,9 @@ public partial class JointDecisionInfoView : UserControl
 
         var rs = _vm.RsMessageRelativeVolume;
         var csa = _vm.CsaMessageRelativeVolume;
-        if (rs <= 4.0 && csa <= 0.1)
+        RsCsaGraphFull.SetPoint(rs, csa);
+        if (JointDecisionInfoViewModel.GetZoneForPoint(csa, rs) == 1)
             RsCsaGraphO1.SetPoint(rs, csa);
-        else
-            RsCsaGraphFull.SetPoint(rs, csa);
 
         ResultLabel.Content = _vm.GetDecision();
     }

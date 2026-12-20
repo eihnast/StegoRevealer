@@ -151,28 +151,28 @@ public class SharpnessCalculator
         var sobelResult = ApplySobelOperator(blurredImar, _params.SharpnessCalcUseScharrOperator);
 
         // Non-Maximum Suppression. Оставляем локальные максимумы вдоль направления градиента.
-        var suppressedImar = NonMaximumSuppression(sobelResult.Magnitude, sobelResult.Direction);
+        var (suppressedImar, maxMagnitude) = NonMaximumSuppression(sobelResult.Magnitude, sobelResult.Direction);
 
         // Double threshold.
         // SharpnessCalcCannyUpThreshold - доля максимального градиента для верхнего порога.
         // SharpnessCalcCannyDownThreshold - доля верхнего порога для нижнего порога.
         double highThresholdRatio = _params.SharpnessCalcCannyUpThreshold;
         double lowToHighThresholdRatio = _params.SharpnessCalcCannyDownThreshold;
-        var processedImar = DoubleThreshold(suppressedImar, highThresholdRatio, lowToHighThresholdRatio);
+        var processedImar = DoubleThreshold(suppressedImar, maxMagnitude, highThresholdRatio, lowToHighThresholdRatio);
 
         // Edge Tracking by Hysteresis. Прослеживаем все слабые пиксели, связанные с сильными.
         var finalImar = ApplyHysteresis(processedImar);
+
+        // Байтовая матрица силы градиента нужна только для отображения
+        var sobelOperatorResult = new SobelOperatorResult { Direction = sobelResult.Direction };
+        if (_params.SharpnessCalcIntensity)
+            sobelOperatorResult.Intensity = PixelsTools.DoubleToByteMatrix(sobelResult.Magnitude);
 
         return new CannyEdgeDetectionResult
         {
             EdgePixelsArray = finalImar,
             GrayscaledPixelsArray = gimar,
-            SobelOperatorResult = new SobelOperatorResult
-            {
-                // Байтовая матрица предназначена для отображения; в расчётах выше используется Magnitude.
-                Intensity = PixelsTools.DoubleToByteMatrix(sobelResult.Magnitude),
-                Direction = sobelResult.Direction
-            }
+            SobelOperatorResult = sobelOperatorResult
         };
     }
 
@@ -341,17 +341,20 @@ public class SharpnessCalculator
     }
 
     // "Сжатие границ": оставляем локальные максимумы силы градиента вдоль его направления.
-    private static double[,] NonMaximumSuppression(double[,] magnitudes, double[,] directions)
+    private static (double[,] Suppressed, double MaxMagnitude) NonMaximumSuppression(
+        double[,] magnitudes, double[,] directions)
     {
         int height = magnitudes.GetLength(0);
         int width = magnitudes.GetLength(1);
         var suppressed = new double[height, width];
 
         if (height < 3 || width < 3)
-            return suppressed;
+            return (suppressed, 0);
 
+        var maxima = new double[height];
         AnalysisParallel.For(1, height - 1, y =>
         {
+            double maximum = 0;
             for (int x = 1; x < width - 1; x++)
             {
                 double angle = directions[y, x] * (180 / Math.PI);
@@ -384,19 +387,27 @@ public class SharpnessCalculator
                 }
 
                 if (magnitudes[y, x] >= first && magnitudes[y, x] >= second)
+                {
                     suppressed[y, x] = magnitudes[y, x];
+                    maximum = Math.Max(maximum, magnitudes[y, x]);  // Для двойной пороговой фильтрации
+                }
             }
+
+            maxima[y] = maximum;
         });
 
-        return suppressed;
+        return (suppressed, maxima.Max());
     }
 
     /// <summary>
     /// Разделяет пиксели на сильные, слабые и фон по силе градиента.
     /// </summary>
+    /// <param name="magnitudes">Силы градиента после подавления немаксимумов</param>
+    /// <param name="maxMagnitude">Максимальная сила градиента после подавления немаксимумов</param>
     /// <param name="highThresholdRatio">Доля максимального градиента для верхнего порога, (0; 1].</param>
     /// <param name="lowToHighThresholdRatio">Доля верхнего порога для нижнего порога, (0; 1].</param>
-    private byte[,] DoubleThreshold(double[,] magnitudes, double highThresholdRatio, double lowToHighThresholdRatio)
+    private byte[,] DoubleThreshold(double[,] magnitudes, double maxMagnitude, double highThresholdRatio,
+        double lowToHighThresholdRatio)
     {
         if (!double.IsFinite(highThresholdRatio) || highThresholdRatio <= 0 || highThresholdRatio > 1)
             throw new ArgumentOutOfRangeException(nameof(highThresholdRatio));
@@ -407,15 +418,17 @@ public class SharpnessCalculator
         int height = magnitudes.GetLength(0);
         int width = magnitudes.GetLength(1);
         var result = new byte[height, width];
-        double maximum = 0;
 
-        foreach (double value in magnitudes)
-            maximum = Math.Max(maximum, value);
+        // Для оптимизации поиск максимума перенесён в подавление немаксимумов (NonMaximumSuppression),
+        // чтобы не обходить матрицу ещё раз перед вычислением порогов
+        // double maximum = 0;
+        // foreach (double value in magnitudes)
+        //     maximum = Math.Max(maximum, value);
 
-        if (maximum == 0)
+        if (maxMagnitude == 0)
             return result;
 
-        double highThreshold = maximum * highThresholdRatio;
+        double highThreshold = maxMagnitude * highThresholdRatio;
         double lowThreshold = highThreshold * lowToHighThresholdRatio;
 
         AnalysisParallel.For(0, height, y =>

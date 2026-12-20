@@ -18,7 +18,7 @@
 			  Margin="20 10 20 10">
 
 			<Label Name="TitleLabel" Content="{Binding L[Params.Zca.Title]}"
-				   Foreground="#FFE0E0E0" FontWeight="Bold" FontSize="16"
+				   Foreground="{DynamicResource SrSecondaryText}" FontWeight="Bold" FontSize="16"
 				   Grid.Column="0" Grid.Row="0" Grid.ColumnSpan="2"
                    Background="{x:Null}" BorderBrush="{x:Null}"
                    VerticalAlignment="Center" VerticalContentAlignment="Center"
@@ -29,12 +29,12 @@
 						HorizontalAlignment="Center">
 				
 				<Label Content="{Binding L[Params.Zca.RatioThreshold]}"
-					   FontSize="13" Foreground="#FFE0E0E0"
+					   FontSize="13" Foreground="{DynamicResource SrSecondaryText}"
 					   Margin="0 0 0 0"
                        Background="{x:Null}" BorderBrush="{x:Null}"
 					   VerticalAlignment="Center"/>
 				<TextBox Name="CompressionDifferenceThreshold" Text="{Binding Path=CompressionDifferenceThresholdValue}"
-                         Foreground="#FFE0E0E0"
+                         Foreground="{DynamicResource SrSecondaryText}"
 						 MinWidth="150" Margin="5 5 20 0" HorizontalContentAlignment="Center"
 						 KeyDown="FilterForPositiveDouble_KeyDown"
 						 TextInput="FilterForPositiveDouble_TextInput"
@@ -42,36 +42,36 @@
 
 				<CheckBox Name="IsCombineChannels" Content="{Binding L[Params.Zca.OverallCompression]}"
 						  IsChecked="{Binding Path=CombineChannels}"
-                          Background="{x:Null}" BorderBrush="#FFE0E0E0"
-						  Foreground="#FFE6E6E6" FontSize="12"
+                          Background="{x:Null}" BorderBrush="{DynamicResource SrSecondaryText}"
+						  Foreground="{DynamicResource SrText}" FontSize="12"
 						  Margin="0 20 0 0"/>
 				
 				<Label Content="{Binding L[Params.Zca.CompressMethod.Title]}"
 					   Margin="0 20 0 0"
-					   FontSize="13" Foreground="#FFE0E0E0"
+					   FontSize="13" Foreground="{DynamicResource SrSecondaryText}"
                        Background="{x:Null}" BorderBrush="{x:Null}"/>
 				<RadioButton Name="CompressingAlgorithmChoice_Zip" Content="{Binding L[Params.Zca.CompressMethod.Zip]}"
-							 Foreground="#FFE6E6E6" FontSize="12" GroupName="CompressingAlgorithmGroup"
+							 Foreground="{DynamicResource SrText}" FontSize="12" GroupName="CompressingAlgorithmGroup"
 							 Padding="10 0 0 0" Margin="20 0 0 0"
-							 Background="{x:Null}" BorderBrush="#FFE0E0E0" BorderThickness="0"
+							 Background="{x:Null}" BorderBrush="{DynamicResource SrSecondaryText}" BorderThickness="0"
 							 IsChecked="{Binding Path=CompressingAlgorithmZip}"
 							 VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 				<RadioButton Name="CompressingAlgorithmChoice_GZip" Content="{Binding L[Params.Zca.CompressMethod.Gzip]}"
-							 Foreground="#FFE6E6E6" FontSize="12" GroupName="CompressingAlgorithmGroup"
+							 Foreground="{DynamicResource SrText}" FontSize="12" GroupName="CompressingAlgorithmGroup"
 							 Padding="10 0 0 0" Margin="20 0 0 0"
-							 Background="{x:Null}" BorderBrush="#FFE0E0E0" BorderThickness="0"
+							 Background="{x:Null}" BorderBrush="{DynamicResource SrSecondaryText}" BorderThickness="0"
 							 IsChecked="{Binding Path=CompressingAlgorithmGZip}"
 							 VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 				<RadioButton Name="CompressingAlgorithmChoice_BZip2" Content="{Binding L[Params.Zca.CompressMethod.Bzip2]}"
-							 Foreground="#FFE6E6E6" FontSize="12" GroupName="CompressingAlgorithmGroup"
+							 Foreground="{DynamicResource SrText}" FontSize="12" GroupName="CompressingAlgorithmGroup"
 							 Padding="10 0 0 0" Margin="20 0 0 0"
-							 Background="{x:Null}" BorderBrush="#FFE0E0E0" BorderThickness="0"
+							 Background="{x:Null}" BorderBrush="{DynamicResource SrSecondaryText}" BorderThickness="0"
 							 IsChecked="{Binding Path=CompressingAlgorithmBZip2}"
 							 VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
 				<!-- Выбор каналов -->
 				<Label Content="{Binding L[Params.ChannelsChoosing]}"
-					   FontSize="13" Foreground="#FFE0E0E0"
+					   FontSize="13" Foreground="{DynamicResource SrSecondaryText}"
 					   Margin="0 20 0 0"
                        Background="{x:Null}" BorderBrush="{x:Null}" />
 				<ToggleButton Name="IsChannelChecked_Red" Content="{Binding L[Params.Channels.Red]}"
@@ -91,13 +91,13 @@
 			<StackPanel Grid.Column="1" Grid.Row="1" Margin="5 0 0 0">
                 <CheckBox Content="{Binding L[Params.Zca.AutomaticBlockSize]}"
                           IsChecked="{Binding Path=UseAutomaticBlockSize}"
-                          Foreground="#FFE6E6E6" FontSize="12"
-                          Background="{x:Null}" BorderBrush="#FFE0E0E0"
+                          Foreground="{DynamicResource SrText}" FontSize="12"
+                          Background="{x:Null}" BorderBrush="{DynamicResource SrSecondaryText}"
                           Margin="0 0 0 15"/>
 
 				<DockPanel LastChildFill="True" Margin="0 5 0 0" HorizontalAlignment="Left">
 					<Label Content="{Binding L[Params.Blocks.Width], StringFormat='{}{0}:'}"
-						   FontSize="12" Foreground="#FFE0E0E0"
+						   FontSize="12" Foreground="{DynamicResource SrSecondaryText}"
 						   Width="110" Padding="0" HorizontalContentAlignment="Left"
                            Background="{x:Null}" BorderBrush="{x:Null}"
 						   VerticalAlignment="Center"/>
@@ -113,7 +113,7 @@
 				</DockPanel>
 				<DockPanel LastChildFill="True" Margin="0 5 0 0" HorizontalAlignment="Left">
 					<Label Content="{Binding L[Params.Blocks.Height], StringFormat='{}{0}:'}"
-						   FontSize="12" Foreground="#FFE0E0E0"
+						   FontSize="12" Foreground="{DynamicResource SrSecondaryText}"
 						   Width="110" Padding="0" HorizontalContentAlignment="Left"
                            Background="{x:Null}" BorderBrush="{x:Null}"
 						   VerticalAlignment="Center"/>

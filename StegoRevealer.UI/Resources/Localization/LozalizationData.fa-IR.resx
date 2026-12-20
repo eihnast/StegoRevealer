@@ -158,7 +158,7 @@
 
 روش‌های موجود استگوانالیز:
     - روش جامع استگوانالیز؛
-    - آزمون خی-دو (CSA)؛
+    - روش Chi-Square Attack (CSA)؛
     - تحلیل RS (Regular-Singular)؛
     - تحلیل جفت نمونه (SPA)؛
     - روش نویز افزوده سریع (FAN, HCF-COM)؛
@@ -173,10 +173,10 @@
 راهنمای علمی: و. گ. سیدورنکو</value>
   </data>
   <data name="Methods.ChiSqrMethod" xml:space="preserve">
-    <value>روش خی-دو (حمله Chi-Square)</value>
+    <value>روش Chi-Square Attack</value>
   </data>
   <data name="Methods.ComplexMethod" xml:space="preserve">
-    <value>روش جامع استگوانالیز</value>
+    <value>SR-CA (روش جامع استگوانالیز)</value>
   </data>
   <data name="Methods.FanMethod" xml:space="preserve">
     <value>روش نویز افزوده سریع (HCF-COM)</value>
@@ -196,6 +196,15 @@
   <data name="SettingsTab.Logging" xml:space="preserve">
     <value>ثبت رویدادها</value>
   </data>
+  <data name="SettingsTab.OpenLogsFolder" xml:space="preserve">
+    <value>باز کردن پوشهٔ گزارش‌ها</value>
+  </data>
+  <data name="SettingsTab.ConfigurationFiles" xml:space="preserve">
+    <value>فایل‌های پیکربندی</value>
+  </data>
+  <data name="SettingsTab.OpenConfigurationFolder" xml:space="preserve">
+    <value>باز کردن پوشهٔ پیکربندی</value>
+  </data>
   <data name="Tabs.Analyzer" xml:space="preserve">
     <value>استگوانالیزر</value>
   </data>
@@ -209,7 +218,7 @@
     <value>تنظیمات</value>
   </data>
   <data name="AnalyzerTab.Results.ComplexMethodTitle" xml:space="preserve">
-    <value>جاسازی در LSB بر اساس استگوانالیز جامع</value>
+    <value>جاسازی در LSB بر اساس SR-CA (استگوانالیز جامع)</value>
   </data>
   <data name="AnalyzerTab.Results.UndefinedResult" xml:space="preserve">
     <value>قابل تشخیص نیست</value>
@@ -218,7 +227,7 @@
     <value>تحلیل انجام نشد</value>
   </data>
   <data name="AnalyzerTab.Results.CsaMethodTitle" xml:space="preserve">
-    <value>ارزیابی نرخ جاسازی با روش خی-دو (Chi-Square)</value>
+    <value>ارزیابی نرخ جاسازی با روش Chi-Square Attack</value>
   </data>
   <data name="AnalyzerTab.Results.RsMethodTitle" xml:space="preserve">
     <value>ارزیابی نرخ جاسازی با روش RS</value>
@@ -359,7 +368,7 @@
     <value>نتیجه روش مشترک (CSA + RS)</value>
   </data>
   <data name="Params.Csa.Title" xml:space="preserve">
-    <value>پارامترهای تحلیل خی-دو (CSA)</value>
+    <value>پارامترهای روش Chi-Square Attack (CSA)</value>
   </data>
   <data name="Params.Rs.Title" xml:space="preserve">
     <value>پارامترهای تحلیل RS</value>
@@ -507,6 +516,30 @@
   </data>
   <data name="SettingsTab.Language" xml:space="preserve">
     <value>زبان</value>
+  </data>
+  <data name="SettingsTab.Theme" xml:space="preserve">
+    <value>پوسته</value>
+  </data>
+  <data name="SettingsTab.Theme.System" xml:space="preserve">
+    <value>سیستم</value>
+  </data>
+  <data name="SettingsTab.Theme.Dark" xml:space="preserve">
+    <value>تیره</value>
+  </data>
+  <data name="SettingsTab.Theme.Light" xml:space="preserve">
+    <value>روشن</value>
+  </data>
+  <data name="Common.Image.Colors" xml:space="preserve">
+    <value>رنگ‌ها</value>
+  </data>
+  <data name="Common.Image.Grayscale" xml:space="preserve">
+    <value>خاکستری</value>
+  </data>
+  <data name="Common.Image.AlphaChannel" xml:space="preserve">
+    <value>کانال آلفا</value>
+  </data>
+  <data name="Common.Image.Format" xml:space="preserve">
+    <value>قالب</value>
   </data>
   <data name="Common.Image.Width" xml:space="preserve">
     <value>عرض</value>
